@@ -80,18 +80,26 @@ pasangTema();
                  background: var(--latar); color: var(--teks); }
   aside { overflow-y: auto; border-left: 1px solid var(--garis); padding: 16px 18px 24px; }
   h1 { font-size: 19px; line-height: 1.3; margin: 0 0 2px; }
-  h2 { font-size: 15px; margin: 22px 0 8px; }
+  h2 { font-size: 15px; line-height: 1.4; margin: 20px 0 8px; }
   p { margin: 0 0 8px; }
   .kecil { color: var(--teks2); font-size: 13px; }
-  .status { margin: 12px 0 0; padding: 10px 12px; border-radius: 6px; font-weight: 600;
-            background: var(--latar2); }
+  /* Kotak status, kartu, dan catatan memakai sudut, isi, dan jarak yang sama. */
+  .status, .kartu, .galat { border-radius: 8px; padding: 10px 12px; margin: 0 0 8px; }
+  .status { display: flex; gap: 10px; margin: 12px 0 0; background: var(--latar2); }
+  .status svg { flex: none; margin-top: 1px; }
+  .status b { display: block; }
+  .status .sumber { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 6px; }
+  .status .sumber > span:nth-child(odd) { font-weight: 600; }
+  .status .sisa, .status .catatan { display: block; font-size: 13px; }
+  .status .catatan { margin-top: 6px; }
   .status.ada { background: var(--ada-latar); color: var(--ada); }
   .status.aman { background: var(--aman-latar); color: var(--aman); }
   .status.ragu { background: var(--ragu-latar); color: var(--ragu); }
-  .kartu { border: 1px solid var(--garis); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+  .kartu { border: 1px solid var(--garis); }
   .kartu h3 { font-size: 15px; margin: 0 0 4px; }
-  .galat { color: var(--ragu); background: var(--ragu-latar); border-radius: 6px; padding: 8px 12px; font-size: 13px;
-           overflow-wrap: anywhere; }
+  .kartu p { margin-bottom: 6px; }
+  .kartu > :last-child { margin-bottom: 0; }
+  .galat { color: var(--ragu); background: var(--ragu-latar); font-size: 13px; overflow-wrap: anywhere; }
   .teks { white-space: pre-line; margin-top: 8px; }
   .daftar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
   button { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--garis); border-radius: 14px;
@@ -101,6 +109,9 @@ pasangTema();
   :focus-visible { outline: 2px solid var(--aksen); outline-offset: 2px; }
   a { color: var(--aksen); }
   summary { cursor: pointer; color: var(--aksen); font-size: 13px; }
+  #lipat-legenda { margin-top: 20px; }
+  #lipat-legenda h2 { display: inline; color: var(--teks); }
+  #lipat-legenda ul { margin-top: 8px; }
   .legenda { list-style: none; margin: 0; padding: 0; font-size: 13px; }
   .legenda li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
   .legenda li[hidden] { display: none; }  /* awan dan radar: hanya saat lapisannya menyala */
@@ -173,8 +184,10 @@ pasangTema();
   <h2>Peringatan Stamet Biak</h2>
   <div id="stasiun"></div>
 
-  <h2>Keterangan peta</h2>
-  <ul class="legenda" id="legenda"></ul>
+  <details id="lipat-legenda">
+    <summary><h2>Keterangan peta</h2></summary>
+    <ul class="legenda" id="legenda"></ul>
+  </details>
 
   <p class="kecil" style="margin-top:20px">Sumber: <a href="https://www.bmkg.go.id/">BMKG</a>.
     Titik distrik: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).
@@ -779,7 +792,7 @@ function gambarPanel(aktif, berikut, stasiun, lewat) {
     s.status === "ok" && !isi && el("p", { textContent: "Tidak ada peringatan (berkas stasiun kosong)." }),
     ...catatanStasiun(stasiun).map(c => el("p", { className: "galat", textContent: `${c}.` })),
     isi && el("div", { className: "kartu" },
-      el("h3", { textContent: stasiun ? "Masih berlaku" : "Sudah berakhir" }),
+      el("h3", { textContent: !stasiun ? "Sudah berakhir" : belumMulai(stasiun) ? "Akan berlaku" : "Masih berlaku" }),
       el("p", {}, el("b", { textContent: masa(isi.mulai, isi.berakhir) })),
       isi.berpotensi.length > 0 && el("div", { className: "kecil",
         textContent: stasiun ? "Berpotensi terjadi" : "Tadinya berpotensi terjadi" }),
@@ -849,21 +862,53 @@ function gambarBerjalan(aktif, berikut, stasiun, usang) {
   pasangBerjalan(bagian, ragu);
 }
 
+const IKON_STATUS = {
+  ada: '<path fill-rule="evenodd" d="M12 2.5 1 21.5h22zM11 9.5h2v6h-2zm0 7.5h2v2h-2z"/>',
+  aman: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.4 14.6L6 12l1.6-1.6 3 3 5.8-5.8L18 9.2z"/>',
+  ragu: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.1 14.7h2.2v2.2h-2.2zm0-1.5c0-3.3 3-3.2 3-5.4a1.9 1.9 0 0 0-3.8-.1H7.9a4.1 4.1 0 0 1 8.2.1c0 3.1-3 3.3-3 5.4z"/>',
+};
+/** "1 jam 15 menit lagi". Dibulatkan ke atas, jadi tidak pernah "0 menit". */
+function sisaWaktu(t) {
+  const menit = Math.max(1, Math.ceil((new Date(t) - Date.now()) / 60000)), j = Math.floor(menit / 60), m = menit % 60;
+  return [j && `${j} jam`, m && `${m} menit`, "lagi"].filter(Boolean).join(" ");
+}
+
+/** sumber: daftar [nama, keterangan, batas waktu]. Kotaknya dibuat ulang hanya jika isinya berubah. Sisa waktu
+    diperbarui sendiri dan disembunyikan dari pembaca layar, supaya tidak dibacakan tiap menit. */
+let isiStatus = null;
+function pasangStatus(jenis, judul, sumber = [], catatan = "") {
+  const kotak = $("status"), kini = JSON.stringify([jenis, judul, sumber, catatan]);
+  if (kini !== isiStatus) {
+    isiStatus = kini;
+    kotak.className = `status ${jenis}`;
+    const ikon = el("span", { innerHTML: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${IKON_STATUS[jenis]}</svg>` });
+    kotak.replaceChildren(ikon.firstChild, el("div", {}, el("b", { textContent: judul }),
+      sumber.length > 0 && el("div", { className: "sumber" }, ...sumber.flatMap(([nama, ket]) => {
+        const sisa = el("span", { className: "sisa" });
+        sisa.setAttribute("aria-hidden", "true");
+        return [el("span", { textContent: nama }), el("span", {}, ket, sisa)];
+      })),
+      catatan && el("span", { className: "catatan", textContent: catatan })));
+  }
+  kotak.querySelectorAll(".sisa").forEach((e, i) => {
+    const teks = sisaWaktu(sumber[i][2]);
+    if (e.textContent !== teks) e.textContent = teks;
+  });
+}
+
 function gambarStatus(aktif, stasiun, usang) {
   const ragu = dataRagu();
   // Kedua sumber disebut terpisah, tidak dijumlahkan: bisa jadi cuacanya sama.
   const pukul = t => hari.format(new Date(t)) === hari.format(new Date()) ? `${jam.format(new Date(t))} WIT` : waktu(t);
   const sumber = [...aktif.map(p => ["BMKG", p]), ...(stasiun ? [["Stamet Biak", stasiun]] : [])];
-  const kini = sumber.filter(([, p]) => !belumMulai(p)).map(([n, p]) => `${n} s.d. ${pukul(p.berakhir)}`).join(", ");
-  const nanti = sumber.filter(([, p]) => belumMulai(p)).map(([n, p]) => `${n} mulai ${pukul(p.mulai)}`).join(", ");
   const ada = sumber.length > 0;
-  let teks = ada ? [kini && `Peringatan berlaku: ${kini}`, nanti && `${kini ? "akan berlaku" : "Peringatan akan berlaku"}: ${nanti}`].filter(Boolean).join("; ")
-    : ragu ? "Status tidak bisa dipastikan" : "Tidak ada peringatan yang berlaku";
-  if (galatBaca || usang) teks += ". Data tidak diperbarui, periksa apakah jalankan.py masih berjalan.";
-  else if (ragu) teks += ". Sebagian data gagal diambil.";
-  else if (catatanStasiun(stasiun).length) teks += ". Ada catatan pada peringatan Stamet Biak.";
-  if ($("status").textContent !== teks) $("status").textContent = teks;
-  $("status").className = "status " + (ada ? "ada" : ragu ? "ragu" : "aman");
+  const judul = !ada ? (ragu ? "Status tidak bisa dipastikan" : "Tidak ada peringatan yang berlaku")
+    : sumber.every(([, p]) => belumMulai(p)) ? "Peringatan akan berlaku" : "Peringatan berlaku";
+  const catatan = galatBaca || usang ? "Data tidak diperbarui, periksa apakah jalankan.py masih berjalan."
+    : ragu ? "Sebagian data gagal diambil."
+    : catatanStasiun(stasiun).length ? "Ada catatan pada peringatan Stamet Biak." : "";
+  pasangStatus(ada ? "ada" : ragu ? "ragu" : "aman", judul,
+    sumber.map(([n, p]) => belumMulai(p) ? [n, `mulai ${pukul(p.mulai)}`, p.mulai] : [n, `s.d. ${pukul(p.berakhir)}`, p.berakhir]), catatan);
   $("waktu").textContent = `Diperbarui ${waktu(data.dibuat)}`;
 }
 
@@ -903,7 +948,7 @@ function gambar() {
   const lewat = lewatBmkg(aktif);
   // Gambar ulang hanya jika isinya berubah, supaya popup yang dibuka tidak tertutup.
   const { dicek: _a, berhasil: _b, ...b } = data.bmkg, { dicek: _c, berhasil: _d, ...s } = data.stasiun;
-  const kini = JSON.stringify([data.distrik, b, s, aktif.map(p => [p.tautan, belumMulai(p)]), berikut.map(p => p.tautan), Boolean(stasiun),
+  const kini = JSON.stringify([data.distrik, b, s, aktif.map(p => [p.tautan, belumMulai(p)]), berikut.map(p => p.tautan), stasiun && [belumMulai(stasiun)],
     lewat && [lewat.tautan, lewat.keadaan], Boolean(batas)]);
   if (kini === tampilan) return;
   tampilan = kini;
@@ -922,9 +967,8 @@ async function muat() {
     galatBaca = true;
   }
   if (data) return gambar();
-  $("status").className = "status ragu";
+  pasangStatus("ragu", "Data belum tersedia", [], "Pastikan jalankan.py berjalan, lalu tunggu sebentar.");
   pasangBerjalan([["DATA BELUM TERSEDIA", "Pastikan jalankan.py berjalan"]], true);
-  $("status").textContent = "Data belum tersedia. Pastikan jalankan.py berjalan, lalu tunggu sebentar.";
 }
 
 function legenda() {
@@ -959,9 +1003,21 @@ $("tema").addEventListener("change", e => {
   pasangTema();  // hanya warna yang berganti; peta dan popup tidak digambar ulang
 });
 
+// Legenda: terbuka di komputer, terlipat di HP, kecuali pengguna sudah memilih.
+const lipat = $("lipat-legenda");
+lipat.open = matchMedia("(min-width: 801px)").matches;
+try {
+  const simpanan = localStorage.getItem("pdmapbik-legenda");
+  if (simpanan) lipat.open = simpanan === "buka";
+} catch {}
+lipat.querySelector("summary").addEventListener("click", () => {   // saat diklik, 'open' masih keadaan sebelumnya
+  try { localStorage.setItem("pdmapbik-legenda", lipat.open ? "lipat" : "buka"); } catch {}
+});
+
 legenda();
 muat();
 setInterval(muat, JEDA);
+setInterval(() => { if (data) gambar(); }, 10 * 1000);   // sisa waktu dan peringatan yang baru saja berakhir
 perbaruiAwan();
 setInterval(perbaruiAwan, JEDA);
 perbaruiRadar();

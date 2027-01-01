@@ -38,6 +38,7 @@ Ejaan lain untuk nama distrik, misalnya "Poru" untuk Poiru, bisa ditambahkan di 
 
 ## Membaca peta
 
+- **Kotak status (atas panel):** peringatan yang berlaku dari tiap sumber, waktu berakhirnya, dan sisa waktunya. Sisa waktu dibulatkan ke atas dalam menit.
 - **Area berwarna:** poligon dari BMKG, diwarnai menurut tingkat keparahan.
 - **Titik merah:** distrik yang disebut dalam peringatan yang masih berlaku.
 - **Lingkaran putus-putus:** distrik yang dapat terdampak jika cuaca meluas.
@@ -155,7 +156,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 - **Wilayah Stamet Biak:** nama distrik di `data.json` dicocokkan dengan bentuknya di `distrik.geojson`.
 - **Urutan lapisan, dari bawah:** peta dasar, awan, radar, batas distrik, poligon BMKG, wilayah Stamet Biak, titik distrik.
 - **Gambar ulang** hanya dilakukan jika isi peringatan berubah, supaya popup yang sedang dibaca tidak tertutup.
-- **Pilihan pengguna** (tema, peta dasar, dan lapisan) disimpan di browser masing-masing, bukan di server.
+- **Pilihan pengguna** (tema, peta dasar, lapisan, dan legenda yang dilipat) disimpan di browser masing-masing, bukan di server.
 
 ### Saat terjadi gangguan
 
