@@ -39,6 +39,7 @@ Ejaan lain untuk nama distrik, misalnya "Poru" untuk Poiru, bisa ditambahkan di 
 ## Membaca peta
 
 - **Kotak status (atas panel):** peringatan yang berlaku dari tiap sumber, waktu berakhirnya, dan sisa waktunya. Sisa waktu dibulatkan ke atas dalam menit.
+- **Dua sumber peringatan:** keduanya dari BMKG, tetapi diterbitkan terpisah. "BMKG" untuk tingkat Provinsi Papua, "Stamet Biak" dari Stasiun Meteorologi Biak. Waktu dan distriknya bisa berbeda.
 - **Area berwarna:** poligon dari BMKG, diwarnai menurut tingkat keparahan.
 - **Titik merah:** distrik yang disebut dalam peringatan yang masih berlaku.
 - **Lingkaran putus-putus:** distrik yang dapat terdampak jika cuaca meluas.

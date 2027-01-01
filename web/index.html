@@ -109,6 +109,9 @@ pasangTema();
   :focus-visible { outline: 2px solid var(--aksen); outline-offset: 2px; }
   a { color: var(--aksen); }
   summary { cursor: pointer; color: var(--aksen); font-size: 13px; }
+  h2 + .kecil { margin: -6px 0 8px; }   /* keterangan sumber, menempel pada judulnya */
+  #dua-sumber { margin-top: 8px; }
+  #dua-sumber p { margin: 6px 0 0; }
   #lipat-legenda { margin-top: 20px; }
   #lipat-legenda h2 { display: inline; color: var(--teks); }
   #lipat-legenda ul { margin-top: 8px; }
@@ -177,11 +180,19 @@ pasangTema();
   <h1>Peringatan Dini Cuaca Biak–Supiori</h1>
   <div class="kecil" id="waktu"></div>
   <div class="status" id="status" role="status">Memuat data…</div>
+  <details id="dua-sumber">
+    <summary>Mengapa ada dua peringatan?</summary>
+    <p class="kecil">Keduanya dari BMKG, tetapi diterbitkan terpisah. Peringatan BMKG dibuat untuk tingkat Provinsi Papua,
+      sedangkan peringatan Stamet Biak dibuat oleh Stasiun Meteorologi Biak untuk wilayah Biak–Supiori. Karena itu waktu
+      dan distriknya bisa berbeda. Jika keduanya berlaku, peta menampilkan keduanya.</p>
+  </details>
 
   <h2>Peringatan BMKG</h2>
+  <p class="kecil">Tingkat Provinsi Papua, disaring untuk Biak–Supiori</p>
   <div id="bmkg"></div>
 
   <h2>Peringatan Stamet Biak</h2>
+  <p class="kecil">Dari Stasiun Meteorologi Biak</p>
   <div id="stasiun"></div>
 
   <details id="lipat-legenda">
