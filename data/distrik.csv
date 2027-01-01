@@ -1,0 +1,27 @@
+# Sumber: GeoNames (https://www.geonames.org/), lisensi CC BY 4.0, diunduh 1 Januari 2027.
+# Diubah: kata "Distrik" dibuang dan kolom kabupaten ditambahkan. Titik mewakili distrik, bukan batas wilayahnya.
+nama,kabupaten,lintang,bujur,geonames_id
+Aimando Padaido,Biak Numfor,-1.20833,136.59722,12405831
+Andey,Biak Numfor,-0.92,135.94306,12405826
+Biak Barat,Biak Numfor,-1.055,135.87028,7651193
+Biak Kota,Biak Numfor,-1.18528,136.09861,7651192
+Biak Timur,Biak Numfor,-1.11917,136.19139,7649350
+Biak Utara,Biak Numfor,-1.00556,136.06694,7651191
+Bondifuar,Biak Numfor,-0.73222,135.83861,12405833
+Bruyadori,Biak Numfor,-1.06222,134.96333,12405828
+Numfor Barat,Biak Numfor,-1.0325,134.84667,12405819
+Numfor Timur,Biak Numfor,-0.96389,134.86167,12405820
+Oridek,Biak Numfor,-1.08556,136.28278,12405832
+Orkeri,Biak Numfor,-1.11361,134.89583,12405829
+Padaido,Biak Numfor,-1.225,136.31806,12405822
+Poiru,Biak Numfor,-0.98611,134.91361,12405830
+Samofa,Biak Numfor,-1.14278,136.09528,12405824
+Swandiwe,Biak Numfor,-0.86806,135.80944,12405827
+Warsa,Biak Numfor,-0.80583,135.88806,12405821
+Yawosi,Biak Numfor,-0.835,135.99167,12405825
+Yendidori,Biak Numfor,-1.09222,135.97417,12405823
+Kepulauan Aruri,Supiori,-0.72139,135.43611,12405873
+Supiori Barat,Supiori,-0.6825,135.49639,7651190
+Supiori Selatan,Supiori,-0.78222,135.57806,7651187
+Supiori Timur,Supiori,-0.75944,135.69778,12405872
+Supiori Utara,Supiori,-0.72417,135.62389,7651188

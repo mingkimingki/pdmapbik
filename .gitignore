@@ -1,0 +1,7 @@
+# Akun dan kata sandi FTP
+.env
+
+# Dibuat otomatis
+web/data.json
+web/data.tmp
+__pycache__/
