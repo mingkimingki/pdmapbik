@@ -54,6 +54,127 @@ Ejaan lain untuk nama distrik, misalnya "Poru" untuk Poiru, bisa ditambahkan di 
 - **"Peringatan Papua dengan alamat yang tidak dikenali":** BMKG mungkin mengganti kode provinsi. Periksa situs BMKG, lalu sesuaikan `POLA_PAPUA` di `ambil_pd.py`.
 - **"Nama yang tidak dikenali":** nama di teks Stamet Biak tidak cocok dengan distrik mana pun, jadi tidak ditandai di peta. Perbaiki teksnya atau tambahkan ejaannya di `EJAAN`.
 
+## Penjelasan teknis
+
+Bagian ini untuk yang merawat atau memperbaiki sistem. Tidak ada basis data dan tidak ada proses terpisah: satu program Python mengambil data, menyimpannya sebagai satu berkas JSON, dan menyajikan halaman peta. Semua penggambaran dilakukan browser.
+
+### Skema infrastruktur
+
+```
+ SUMBER PERINGATAN          KOMPUTER INI (layanan systemd pdmapbik)
+┌──────────────────┐       ┌──────────────────────────────────────────┐
+│ BMKG             │ HTTPS │ jalankan.py                              │
+│ daftar RSS + CAP ├──────>│  ├─ tiap 5 menit: ambil_pd.py            │
+└──────────────────┘       │  │    unduh > saring > web/data.json     │
+┌──────────────────┐  FTP  │  │                                       │
+│ Stamet Biak      ├──────>│  └─ server web 127.0.0.1:8010            │
+│ teks peringatan  │       │       menyajikan isi folder web/         │
+└──────────────────┘       └────────────────────┬─────────────────────┘
+                                                │ HTTP, hanya lokal
+                                                v
+ GAMBAR PETA               ┌──────────────────────────────────────────┐
+┌──────────────────┐       │ BROWSER                                  │
+│ OpenStreetMap    │       │  index.html + leaflet/   sekali          │
+│ OpenTopoMap      │ HTTPS │  distrik.geojson         sekali          │
+│ EOxCloudless     ├──────>│  data.json               tiap 1 menit    │
+│ NASA GIBS        │       │                                          │
+│ RainViewer       │       │  memilih, lalu menggambar peringatan     │
+└──────────────────┘       └──────────────────────────────────────────┘
+```
+
+Gambar peta dasar, awan, dan radar diambil browser langsung dari penyedianya, tidak lewat `jalankan.py`. Jadi gangguan pada gambar peta tidak memengaruhi pengambilan peringatan, dan sebaliknya.
+
+### Komponen
+
+| Komponen | Tugas |
+|---|---|
+| `pdmapbik.service` | Menyalakan `jalankan.py` saat komputer hidup, dan menyalakannya lagi 30 detik setelah berhenti tidak sengaja |
+| `jalankan.py` | Menjalankan server web di utas terpisah dan memanggil `ambil_pd.perbarui()` tiap 5 menit. Galat saat mengambil data hanya dicatat; jadwalnya tetap berjalan |
+| `ambil_pd.py` | Mengunduh, memeriksa, dan menyaring kedua sumber, lalu menulis `web/data.json` |
+| `web/index.html` | Seluruh tampilan: panel, peta, teks berjalan, dan lapisan. Tanpa proses build |
+
+`data.json` ditulis ke berkas sementara lalu dipindahkan sekaligus, sehingga browser tidak pernah membaca berkas setengah jadi.
+
+### Alur peringatan BMKG
+
+1. Unduh daftar RSS. Hanya tautan dengan kode provinsi `CPU` (Papua) yang diikuti.
+2. Jika ada peringatan untuk Papua, atau untuk distrik Biak–Supiori, yang kodenya lain, pengambilan dianggap gagal. Tujuannya supaya perubahan kode tidak terbaca sebagai "tidak ada peringatan".
+3. Unduh tiap berkas CAP. Yang statusnya bukan `Actual` atau jenisnya `Cancel` diabaikan.
+4. Poligon disimpan jika kotak luarnya menyentuh wilayah `KOTAK` di `ambil_pd.py`.
+5. Distrik dianggap terdampak jika namanya disebut setelah "khususnya di", atau jika titiknya berada di dalam poligon.
+6. Peringatan tanpa poligon dan distrik yang cocok dibuang. Jika ada poligon rusak sehingga kaitannya tidak pasti, hasilnya dianggap gagal, bukan aman.
+7. Peringatan yang hilang dari daftar BMKG disimpan di `terakhir` sampai 24 jam setelah waktunya habis.
+
+### Alur teks Stamet Biak
+
+1. Unduh teks lewat FTP memakai isian `.env`.
+2. Baca waktu mulai dan berakhir dari dua baris pertama. Jika bukan waktu, hasilnya dianggap gagal.
+3. Cari nama distrik di dalam teks. Nama sebelum kata "meluas" masuk `berpotensi`, sesudahnya masuk `meluas`. Nama yang lebih panjang didahulukan, sehingga "Aimando Padaido" tidak terbaca sebagai "Padaido".
+4. Nama di dalam daftar wilayah yang tidak cocok dengan distrik mana pun ditulis di `catatan`.
+5. Berkas kosong saat peringatan masih berlaku ditahan satu kali (`kosong: true`). Kosong kedua kalinya berarti dicabut.
+
+### Susunan `data.json`
+
+```
+dibuat            waktu berkas ini ditulis
+distrik[]         nama, kabupaten, lintang, bujur
+bmkg
+  ok              false jika ada bagian yang gagal diambil
+  dicek           pengambilan terakhir
+  berhasil        pengambilan terakhir yang lengkap
+  galat           penjelasan kegagalan, atau null
+  peringatan[]    tautan, judul, kejadian, keparahan, mulai, berakhir,
+                  uraian, distrik[], poligon[], poligon_cacat
+  terakhir        peringatan yang sudah hilang dari daftar, atau null
+stasiun
+  status          ok, gagal, atau belum_diatur
+  dicek, berhasil, galat
+  kosong          true jika peringatan lama sedang ditahan
+  isi             mulai, berakhir, teks, berpotensi[], meluas[], catatan[];
+                  null jika tidak ada peringatan
+```
+
+Semua waktu disimpan dalam UTC dan baru diubah ke WIT di browser. Koordinat poligon berurutan `[lintang, bujur]`, sedangkan `distrik.geojson` mengikuti aturan GeoJSON, yaitu `[bujur, lintang]`.
+
+### Jadwal pembaruan
+
+| Data | Diperiksa tiap | Oleh | Jika gagal |
+|---|---|---|---|
+| BMKG dan Stamet Biak | 5 menit | `jalankan.py` | dicoba lagi pada jadwal berikutnya |
+| `data.json` | 1 menit | browser | dicoba lagi 1 menit kemudian |
+| Radar (jika dinyalakan) | 5 menit | browser | dicoba lagi sekitar 2 menit kemudian |
+| Awan (jika dinyalakan) | 10 menit | browser | dicoba lagi sekitar 2 menit kemudian |
+
+Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah tersedia di sumbernya, ditambah waktu mengunduh.
+
+### Cara halaman memilih yang ditampilkan
+
+- **Berlaku atau tidak** dihitung browser dari waktu `berakhir`. Jadi peringatan tetap berakhir tepat waktu walau pengambilan data sedang gagal. Jam komputer yang membuka peta harus benar.
+- **Kartu BMKG:** dipilih peringatan yang terakhir mulai. Jika tidak ada yang sedang berlaku, dipilih yang akan berlaku paling dekat. Yang lain yang belum mulai ditulis di baris "Berikutnya".
+- **Kartu "Sudah berakhir":** hanya tampil jika tidak ada peringatan BMKG yang berlaku atau akan berlaku.
+- **Wilayah Stamet Biak:** nama distrik di `data.json` dicocokkan dengan bentuknya di `distrik.geojson`.
+- **Urutan lapisan, dari bawah:** peta dasar, awan, radar, batas distrik, poligon BMKG, wilayah Stamet Biak, titik distrik.
+- **Gambar ulang** hanya dilakukan jika isi peringatan berubah, supaya popup yang sedang dibaca tidak tertutup.
+- **Pilihan pengguna** (tema, peta dasar, dan lapisan) disimpan di browser masing-masing, bukan di server.
+
+### Saat terjadi gangguan
+
+| Gangguan | Yang terjadi |
+|---|---|
+| BMKG tidak bisa diambil | Peringatan lama yang masih berlaku tetap tampil dengan tanda gagal. Jika tidak ada, tertulis "Status tidak bisa dipastikan" |
+| FTP tidak bisa diambil | Teks terakhir tetap tampil dengan tanda gagal |
+| Pengambilan data berhenti | Setelah 15 menit muncul "Data tidak diperbarui" |
+| Layanan mati | Halaman yang sudah terbuka menampilkan "Data tidak diperbarui" dalam sekitar 1 menit. Halaman baru tidak bisa dibuka |
+| Internet terputus | Panel, titik, dan batas distrik tetap tampil. Gambar peta, awan, dan radar kosong |
+| `distrik.geojson` gagal dimuat | Wilayah Stamet Biak tidak diarsir; titik distrik tetap ditandai. Dicoba lagi tiap menit |
+
+### Keamanan
+
+- Server hanya menerima sambungan dari komputer ini (`127.0.0.1`) dan hanya menyajikan isi folder `web/`. Berkas `.env` berada di luar folder itu. Server ini tidak punya login atau enkripsi, jadi jangan langsung dibuka ke jaringan atau internet.
+- `.env` tidak ikut masuk git. Galat FTP hanya dicatat jenisnya, karena jawaban server bisa memuat nama akun.
+- FTP mengirim akun dan kata sandi tanpa enkripsi. Pakai akun yang haknya terbatas, dan beralih ke FTPS atau SFTP jika servernya mendukung.
+- Teks dari luar dimasukkan ke halaman sebagai teks biasa, bukan HTML.
+
 ## Berkas
 
 | Berkas | Isi |
