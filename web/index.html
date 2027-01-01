@@ -70,6 +70,8 @@ pasangTema();
   .label-awan.ragu { background: var(--ragu-latar); color: var(--ragu); }
   .skala-awan { flex: none; width: 22px; height: 12px; border-radius: 2px;
                 background: linear-gradient(90deg, #00ffff, #0000c8, #00ff00, #ffff00, #ff0000); }
+  .skala { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; }   /* skala di label citra */
+  .skala .skala-awan { flex: 1; min-width: 50px; height: 8px; }
   .skala-radar { background: linear-gradient(90deg, #cec087, #88ddee, #00a3e0, #005588, #ffee00, #ff4400, #c10000); }
   .leaflet-control-scale-line { background: var(--latar); color: var(--teks); border-color: var(--teks2); text-shadow: none; }
   .leaflet-container a.leaflet-popup-close-button { color: var(--teks2); }
@@ -156,9 +158,13 @@ pasangTema();
     body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52dvh minmax(0, 1fr) auto; }
     aside { border-left: 0; border-top: 1px solid var(--garis); }
     button { padding: 8px 12px; border-radius: 18px; }
+  }
+  @media (max-width: 800px), (max-height: 500px) {
     /* Label dirapatkan supaya tidak menutupi distrik yang diperingatkan. */
-    .leaflet-left .label-awan { font-size: 12px; padding: 1px 7px; margin-bottom: 3px; max-width: calc(100vw - 62px); }
-    .leaflet-left .leaflet-control-scale { margin-top: 48px; }   /* label jam citra di atas tulisan sumber yang bisa empat baris */
+    .leaflet-left .label-awan { font-size: 12px; padding: 1px 7px; margin-bottom: 3px; max-width: calc(100vw - 80px); }
+    .leaflet-top.leaflet-left .label-awan { margin: 4px 0 0 10px; }
+    .skala { margin-top: 0; font-size: 11px; line-height: 1.2; }
+    .skala .skala-awan { height: 6px; }
   }
 </style>
 </head>
@@ -331,7 +337,7 @@ haluskanAwan();
 
 const labelAwan = el("div", { className: "label-awan", hidden: true });
 const LabelAwan = L.Control.extend({ options: { position: "bottomleft" }, onAdd: () => labelAwan });
-peta.addControl(new LabelAwan());
+const kendaliLabel = [new LabelAwan()];   // letaknya diatur letakLabel()
 
 /** Bagian tanpa awan dibuat tembus pandang. Di skala NASA, abu-abu berarti dua hal: hangat (tanpa awan
     atau awan rendah) atau sangat dingin (inti awan badai). Yang sangat dingin dikenali dari warna merah
@@ -484,11 +490,14 @@ function lamanya(umur) {
   return menit < 60 ? `${menit} menit` : `${Math.floor(menit / 60)} jam ${menit % 60} menit`;
 }
 
-/** "Radar: 1 Jan 2027, 15.40 WIT (2 menit lalu), catatan". Tanggal ditulis supaya tetap jelas di tangkapan layar. */
-function isiLabel(label, nama, waktuCitra, umur, catatan) {
+/** "Radar: 1 Jan 2027, 15.40 WIT (2 menit lalu), catatan". Tanggal ditulis supaya tetap jelas di tangkapan layar.
+    skala: [kelas warna, kata di ujung kiri, kata di ujung kanan], hanya jika ada citra yang tampil. */
+function isiLabel(label, nama, waktuCitra, umur, catatan, skala) {
   const sisa = catatan.filter(Boolean).join(", ");
   label.replaceChildren(`${nama}: `, ...(waktuCitra
     ? [el("b", { textContent: waktu(waktuCitra) }), ` (${lamanya(umur)} lalu)${sisa && ", "}`] : []), sisa);
+  if (waktuCitra && skala)
+    label.append(el("div", { className: "skala" }, skala[1], el("span", { className: skala[0] }), skala[2]));
 }
 
 /** Radar dan awan jarang dari jam yang sama, jadi selisihnya ditulis jika keduanya tampil. */
@@ -509,7 +518,7 @@ function gambarLabelAwan() {
   isiLabel(labelAwan, "Awan", awan?.waktu, umur, [
     umur > AWAN_TERLAMBAT && "citra terlambat",
     !awan && !awanTerlihat() ? "hanya ada di sekitar Biak–Supiori" : memuat ? "memuat citra…" : gagal && (awan ? "gagal diperbarui" : "citra gagal dimuat"),
-  ]);
+  ], ["skala-awan", "puncak rendah", "puncak tinggi"]);
 }
 
 function ubahAwan() {
@@ -543,10 +552,17 @@ peta.createPane("radar").style.zIndex = 310;   // di atas awan, di bawah peringa
 
 const labelRadar = el("div", { className: "label-awan", hidden: true });
 const LabelRadar = L.Control.extend({ options: { position: "bottomleft" }, onAdd: () => labelRadar });
-peta.addControl(new LabelRadar());
+kendaliLabel.push(new LabelRadar());
 const labelSelisih = el("div", { className: "label-awan", hidden: true });
 const LabelSelisih = L.Control.extend({ options: { position: "bottomleft" }, onAdd: () => labelSelisih });
-peta.addControl(new LabelSelisih());
+kendaliLabel.push(new LabelSelisih());
+/** Di HP tegak label citra dipindah ke kiri atas: di bawah bisa menutupi distrik, di atas hanya ada laut. */
+const layarKecil = matchMedia("(max-width: 800px)");
+function letakLabel() {
+  for (const k of kendaliLabel) k.remove().setPosition(layarKecil.matches ? "topleft" : "bottomleft").addTo(peta);
+}
+layarKecil.addEventListener("change", letakLabel);
+letakLabel();
 
 function muatGambar(alamat) {
   return new Promise((selesai, gagal) => {
@@ -614,7 +630,7 @@ function gambarLabelRadar() {
     radar?.kosong && "tidak ada pantulan, atau data radar kosong",
     umur > RADAR_TERLAMBAT && "citra terlambat",
     memuat ? "memuat citra…" : gagal && (radar ? "gagal diperbarui" : "citra gagal dimuat"),
-  ]);
+  ], !radar?.kosong && ["skala-awan skala-radar", "lemah", "kuat"]);
 }
 
 function ubahRadar() {

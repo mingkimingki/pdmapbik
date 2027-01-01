@@ -47,7 +47,7 @@ Ejaan lain untuk nama distrik, misalnya "Poru" untuk Poiru, bisa ditambahkan di 
 - **Kedua sumber bertumpuk:** arsiran biru tampil di atas warna BMKG. Klik wilayahnya untuk membaca keduanya. Tepinya bisa sedikit berbeda karena BMKG dan BPS memakai garis batas masing-masing.
 - **Peringatan BMKG:** hanya satu kartu, yaitu yang terakhir berlaku. Peringatan yang belum mulai ditulis di baris "Berikutnya". Jika tidak ada yang berlaku, peringatan terakhir tampil sebagai "Sudah berakhir" selama 24 jam, hanya di panel. "Tidak lagi ada di daftar BMKG" berarti BMKG menghapusnya sebelum waktunya habis, jadi mungkin dicabut.
 - **Teks berjalan:** merangkum peringatan BMKG dan Stamet Biak. Arahkan mouse ke teks atau tekan tombol di kirinya untuk menjeda. Warna kuning berarti ada data yang gagal diambil atau tidak diperbarui.
-- **Tombol lapisan (kanan atas):** pilihan peta dasar, awan Himawari, radar, dan garis batas distrik. Jam datanya tertulis di kiri bawah peta. Awan bukan curah hujan, dan bagian radar yang kosong belum tentu tidak hujan.
+- **Tombol lapisan (kanan atas):** pilihan peta dasar, awan Himawari, radar, dan garis batas distrik. Waktu citra dan skala warnanya tertulis di kiri bawah peta, atau di kiri atas pada HP tegak. Awan bukan curah hujan, dan bagian radar yang kosong belum tentu tidak hujan.
 
 ## Jika ada tanda masalah
 
