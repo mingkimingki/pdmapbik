@@ -183,6 +183,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 | `ambil_pd.py` | Mengambil dan menyaring data |
 | `data/distrik.csv` | Nama dan titik 24 distrik |
 | `web/index.html` | Halaman peta |
+| `web/ikon.svg` | Ikon tab browser |
 | `web/distrik.geojson` | Batas 24 distrik |
 | `web/leaflet/` | Pustaka peta Leaflet 1.9.4 |
 | `web/data.json` | Data terakhir, dibuat otomatis |
