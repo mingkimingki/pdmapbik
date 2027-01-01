@@ -673,6 +673,26 @@ function isiPeringatan(p) {
   ];
 }
 
+const dataRagu = () => galatBaca || Date.now() - new Date(data.dibuat) > BATAS_USANG
+  || !data.bmkg.ok || data.stasiun.status === "gagal";
+
+/** Isi popup distrik yang tidak disebut dalam peringatan. Dihitung saat popup dibuka, supaya mengikuti
+    keadaan data terakhir. Data yang gagal tidak boleh terbaca sebagai aman. */
+function keteranganLain(nama) {
+  const { aktif, berikut } = pilihBmkg(data.bmkg.peringatan), isi = data.stasiun.isi;
+  const stasiun = isi && berlaku(isi) ? isi : null, nanti = berikut.find(p => p.distrik.includes(nama));
+  const teks = nanti ? [`Termasuk dalam peringatan BMKG berikutnya, ${masa(nanti.mulai, nanti.berakhir)}.`] : [];
+  if (dataRagu())
+    return [...teks, "Status distrik ini tidak bisa dipastikan, karena ada data yang gagal diambil atau tidak diperbarui."];
+  if (nanti) return teks;
+  if (!aktif.length && !stasiun) return ["Tidak ada peringatan yang berlaku."];
+  if (!stasiun?.catatan?.length) return ["Distrik ini tidak termasuk dalam peringatan saat ini."];
+  return ["Distrik ini tidak termasuk dalam peringatan yang terbaca. "
+    + (stasiun.catatan.some(c => c.startsWith("Nama yang tidak dikenali"))
+      ? "Ada nama distrik yang tidak dikenali di teks Stamet Biak; periksa panel."
+      : "Tidak ada nama distrik yang terbaca di teks Stamet Biak; periksa panel.")];
+}
+
 function gambarPeta(aktif, stasiun) {
   lapisanPoligon.clearLayers();
   for (const p of aktif) {
@@ -697,11 +717,10 @@ function gambarPeta(aktif, stasiun) {
       if (jenis === "biasa") jenis = "meluas";
       catatan.push(`Stamet Biak: dapat meluas, ${masa(stasiun.mulai, stasiun.berakhir)}`);
     }
-    if (!catatan.length) catatan.push("Tidak disebut dalam peringatan berlaku yang terbaca.");
     penanda[d.nama] = L.circleMarker([d.lintang, d.bujur], TANDA[jenis])
-      .bindPopup(el("div", {}, el("h3", { textContent: d.nama }),
+      .bindPopup(() => el("div", {}, el("h3", { textContent: d.nama }),
         el("p", { className: "kecil", textContent: `Kabupaten ${d.kabupaten}` }),
-        ...catatan.map(c => el("p", { textContent: c }))))
+        ...(catatan.length ? catatan : keteranganLain(d.nama)).map(c => el("p", { textContent: c }))))
       .addTo(lapisanDistrik);
     if (jenis !== "biasa") penanda[d.nama].bringToFront();
   }
@@ -831,7 +850,7 @@ function gambarBerjalan(aktif, berikut, stasiun, usang) {
 }
 
 function gambarStatus(aktif, stasiun, usang) {
-  const ragu = galatBaca || usang || !data.bmkg.ok || data.stasiun.status === "gagal";
+  const ragu = dataRagu();
   // Kedua sumber disebut terpisah, tidak dijumlahkan: bisa jadi cuacanya sama.
   const pukul = t => hari.format(new Date(t)) === hari.format(new Date()) ? `${jam.format(new Date(t))} WIT` : waktu(t);
   const sumber = [...aktif.map(p => ["BMKG", p]), ...(stasiun ? [["Stamet Biak", stasiun]] : [])];
