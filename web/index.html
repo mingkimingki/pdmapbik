@@ -129,6 +129,8 @@ pasangTema();
   path.stasiun-tepi { stroke: var(--stasiun-tepi); }
   .arsir-garis { stroke: var(--stasiun); }
   path.stasiun { stroke: var(--stasiun); }
+  /* Disebut kedua sumber: garis tepi dan isian BMKG dipertegas, arsiran biru lebih jarang dan tanpa tepi. */
+  #peta path.area.rangkap { stroke-width: 4; fill-opacity: .6; }
   path.batas { stroke: var(--batas); }
   #peta[data-dasar="satelit"] { --batas: #fff; }
   .leaflet-popup-content h3 { margin: 0 0 4px; font-size: 15px; }
@@ -187,6 +189,9 @@ pasangTema();
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <pattern id="arsir" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <path class="arsir-tepi" d="M4.5 0V9" stroke-width="4"/><path class="arsir-garis" d="M4.5 0V9" stroke-width="2"/>
+  </pattern>
+  <pattern id="arsir-jarang" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <path class="arsir-tepi" d="M7.5 0V15" stroke-width="3.5"/><path class="arsir-garis" d="M7.5 0V15" stroke-width="2"/>
   </pattern>
 </svg>
 <aside>
@@ -682,8 +687,35 @@ async function muatBatas() {
   }
 }
 
+/** Apakah titik berada di dalam cincin [[lintang, bujur], ...]. */
+function diDalam([y, x], cincin) {
+  let dalam = false;
+  cincin.forEach(([y1, x1], i) => {
+    const [y2, x2] = cincin[(i + 1) % cincin.length];
+    if ((y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) dalam = !dalam;
+  });
+  return dalam;
+}
+
+/** Distrik yang diwarnai kedua sumber, dan poligon BMKG di distrik itu (termasuk pulau-pulaunya). */
+function cariRangkap(aktif, stasiun) {
+  const poligon = aktif.flatMap(p => p.poligon), hasil = { distrik: new Set(), poligon: new Set() };
+  if (!batas || !stasiun) return hasil;
+  for (const d of data.distrik) {
+    if (!batas[d.nama] || ![...stasiun.berpotensi, ...stasiun.meluas].includes(d.nama)) continue;
+    const kena = poligon.filter(t => diDalam([d.lintang, d.bujur], t));
+    if (!kena.length) continue;   // BMKG tidak mewarnai distrik ini
+    hasil.distrik.add(d.nama);
+    const { type, coordinates } = batas[d.nama];
+    const bagian = (type === "Polygon" ? [coordinates] : coordinates).map(b => b[0].map(([x, y]) => [y, x]));
+    const tengah = t => [0, 1].map(i => t.reduce((n, q) => n + q[i], 0) / t.length);
+    for (const t of poligon) if (kena.includes(t) || bagian.some(b => diDalam(tengah(t), b))) hasil.poligon.add(t);
+  }
+  return hasil;
+}
+
 /** Wilayah distrik yang disebut Stamet Biak. Klik membuka keterangan distrik, yang memuat kedua sumber. */
-function gambarWilayahStasiun(stasiun) {
+function gambarWilayahStasiun(stasiun, rangkap) {
   lapisanStasiun.clearLayers();
   if (!batas || !stasiun) return;
   for (const [daftar, gaya] of [
@@ -691,9 +723,11 @@ function gambarWilayahStasiun(stasiun) {
     [stasiun.berpotensi, { weight: 2, fillColor: "url(#arsir)", fillOpacity: 1 }],
   ]) {
     for (const nama of daftar.filter(n => batas[n])) {
-      L.geoJSON(batas[nama], { pane: "stasiun", interactive: false,
+      const ganda = rangkap.distrik.has(nama);   // tepi BMKG di bawahnya harus tetap terlihat
+      if (!ganda) L.geoJSON(batas[nama], { pane: "stasiun", interactive: false,
         style: { className: "stasiun-tepi", weight: gaya.weight + 2.5, opacity: .75, fill: false } }).addTo(lapisanStasiun);
-      L.geoJSON(batas[nama], { pane: "stasiun", style: { className: "stasiun", opacity: 1, ...gaya } })
+      L.geoJSON(batas[nama], { pane: "stasiun", style: { className: "stasiun", opacity: 1, ...gaya,
+        ...(ganda && gaya.fillColor && { stroke: false, fillColor: "url(#arsir-jarang)" }) } })
         .on("click", e => { L.DomEvent.stop(e); penanda[nama].openPopup(e.latlng); }).addTo(lapisanStasiun);
     }
   }
@@ -748,16 +782,17 @@ function keteranganLain(nama) {
 }
 
 function gambarPeta(aktif, stasiun) {
+  const rangkap = cariRangkap(aktif, stasiun);
   lapisanPoligon.clearLayers();
   for (const p of aktif) {
     const warna = keparahan(p)[1];
     for (const titik of p.poligon) {
-      L.polygon(titik, { color: warna, weight: 1.5, fillColor: warna, fillOpacity: .35, className: "area", pane: "bmkg" })
+      L.polygon(titik, { color: warna, weight: 1.5, fillColor: warna, fillOpacity: .35, className: rangkap.poligon.has(titik) ? "area rangkap" : "area", pane: "bmkg" })
         .bindPopup(() => el("div", {}, ...isiPeringatan(p), el("p", { textContent: p.uraian })))
         .addTo(lapisanPoligon);
     }
   }
-  gambarWilayahStasiun(stasiun);
+  gambarWilayahStasiun(stasiun, rangkap);
   lapisanDistrik.clearLayers();
   penanda = {};
   for (const d of data.distrik) {
@@ -1025,6 +1060,8 @@ function legenda() {
       "Berpotensi terjadi di distrik ini. Arsiran berarti distriknya disebut dalam peringatan, bukan batas hujan", batasSaja],
     ['<rect x="2" y="4" width="18" height="14" fill="none" stroke="var(--stasiun)" stroke-width="2" stroke-dasharray="4 3"/>',
       "Dapat meluas ke distrik ini", batasSaja],
+    ['<rect x="3" y="5" width="16" height="12" fill="#ef6c00" fill-opacity=".6" stroke="#ef6c00" stroke-width="3"/><rect x="3" y="5" width="16" height="12" fill="url(#arsir)"/>',
+      "Disebut BMKG dan Stamet Biak: warna BMKG dengan arsiran biru", batasSaja],
     ['<circle class="meluas" cx="11" cy="11" r="7" fill="#fff" stroke="#b26a00" stroke-width="3" stroke-dasharray="3 3"/>',
       "Dapat meluas ke distrik ini, dan tidak disebut BMKG"],
   ];
