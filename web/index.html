@@ -280,7 +280,7 @@ const peta = L.map("peta", { minZoom: 7, maxZoom: 17, zoomSnap: .5, zoomControl:
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const DASAR = {
   jalan: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: OSM }),
-  polos: L.layerGroup(),   // saklar; petanya dipasang oleh aturPolos()
+  polos: L.layerGroup(), berwarna: L.layerGroup(),   // saklar; petanya dipasang oleh aturOfm()
   // Gratis hanya untuk penggunaan nonkomersial, dan sumbernya wajib ditampilkan.
   satelit: L.tileLayer("https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg", {
     maxZoom: 17, maxNativeZoom: 14,
@@ -306,7 +306,7 @@ try { batasNyala = localStorage.getItem("pdmapbik-batas") !== "tidak"; } catch {
 if (batasNyala) lapisanBatas.addTo(peta);
 const namaLapisan = (nama, keterangan) => `${nama}<span class="ket-lapisan">${keterangan}</span>`;
 const pilihDasar = L.control.layers(
-  { "Jalan": DASAR.jalan, "Polos (OpenFreeMap)": DASAR.polos, "Satelit (2020)": DASAR.satelit },
+  { "Jalan": DASAR.jalan, "Polos (OpenFreeMap)": DASAR.polos, "Berwarna (OpenFreeMap)": DASAR.berwarna, "Satelit (2020)": DASAR.satelit },
   { [namaLapisan("Awan terbaru (Himawari, JMA)", "Terlambat 10–20 menit, rincian ±5 km")]: lapisanJma,
     [namaLapisan("Awan lebih rinci (Himawari, NASA)", "Terlambat 30–60 menit, rincian ±2,4 km")]: lapisanAwan, "Radar hujan (RainViewer)": lapisanRadar, "Batas distrik": lapisanBatas }, { position: "topright" }).addTo(peta);
 const tombolDasar = pilihDasar.getContainer().querySelector(".leaflet-control-layers-toggle");
@@ -316,7 +316,7 @@ peta.on("baselayerchange", e => {
   const nama = Object.keys(DASAR).find(n => DASAR[n] === e.layer);
   pasangDasar(nama);
   labelDasar.hidden = true;
-  aturPolos();
+  aturOfm();
   if (!sedangMundur) try { localStorage.setItem("pdmapbik-dasar", nama); } catch {}
 });
 L.control.scale({ imperial: false }).addTo(peta);
@@ -795,41 +795,67 @@ function ubahJma() {
   perbaruiJma();
 }
 
-// --- Peta polos (OpenFreeMap) ---------------------------------------------
-// Laut dan daratnya satu warna, supaya awan dan radar mudah dibaca. MapLibre (sekitar 1 MB) dimuat hanya jika dipilih.
+// --- Peta Polos dan Berwarna (OpenFreeMap) --------------------------------
+// Lautnya satu warna, supaya awan dan radar mudah dibaca. MapLibre (sekitar 1 MB) dimuat hanya jika dipilih.
 const OFM = "https://tiles.openfreemap.org/styles/";
-const BATAS_MUAT_POLOS = 15 * 1000;
-let polos = null;         // {gaya, lapis, siap}: peta yang terpasang
-let polosMemuat = null;   // {gaya}: pemuatan yang sedang berjalan
-let pustakaPolos = null, sedangMundur = false;
+const BATAS_MUAT_OFM = 15 * 1000;
+const GAYA_OFM = { polos: { nama: "Polos", terang: "positron", gelap: "dark" }, berwarna: { nama: "Berwarna", terang: "liberty", gelap: "liberty" } };
+let ofm = null;           // {kunci, lapis, siap}: peta yang terpasang. kunci: "polos-terang"
+let ofmMemuat = null;     // {kunci}: pemuatan yang sedang berjalan
+let pustakaOfm = null, sedangMundur = false;
 
 function muatBerkas(nama, isi) {
   return new Promise((selesai, gagal) => document.head.append(el(nama, { ...isi, onload: selesai,
     onerror() { this.remove(); gagal(new Error("gagal memuat " + (isi.src || isi.href))); } })));
 }
-function muatPustakaPolos() {
-  return pustakaPolos ??= Promise.all([muatBerkas("link", { rel: "stylesheet", href: "maplibre/maplibre-gl.css" }),
+function muatPustakaOfm() {
+  return pustakaOfm ??= Promise.all([muatBerkas("link", { rel: "stylesheet", href: "maplibre/maplibre-gl.css" }),
     muatBerkas("script", { src: "maplibre/maplibre-gl.js" })])
     .then(() => muatBerkas("script", { src: "maplibre/leaflet-maplibre-gl.js" }))
-    .catch(e => { pustakaPolos = null; throw e; });
+    .catch(e => { pustakaOfm = null; throw e; });
 }
 
-async function ambilGaya(nama) {
-  const r = await fetch(OFM + nama, { signal: AbortSignal.timeout(BATAS_MUAT_POLOS) });
+/** Gaya "liberty" yang digelapkan, diambil dari geopolitik-monitor. OpenFreeMap tidak punya versi gelapnya. */
+function gelapkan(l) {
+  const LUAS = { water: "#0f3050", park: "#1a3524", building: "#2c312e", aeroway: "#2b2f34", transportation: "#232825", landuse: "#272d29" };
+  const KHUSUS = { landcover_wood: "#173420", landcover_grass: "#1d3525", landcover_ice: "#44505b", landcover_sand: "#3d3727",
+    landuse_pitch: "#1f3626", landuse_track: "#1f3626", landuse_cemetery: "#1f3326" };
+  const sumber = l["source-layer"], paint = l.paint = { ...l.paint };
+  if (l.type === "background") paint["background-color"] = "#1c231f";
+  else if (l.type === "raster") Object.assign(paint, { "raster-brightness-max": .42, "raster-opacity": .35 });
+  else if (l.type === "fill-extrusion") paint["fill-extrusion-color"] = "#2c312e";
+  else if (l.type === "fill") {
+    if (paint["fill-pattern"]) paint["fill-opacity"] = .12;
+    else { paint["fill-color"] = KHUSUS[l.id] || LUAS[sumber] || "#232825"; delete paint["fill-outline-color"]; }
+  } else if (l.type === "line") {
+    paint["line-color"] = sumber === "boundary" ? "rgba(214,220,224,.6)" : sumber === "waterway" ? "#1c4a70" : sumber === "park" ? "#2a4a34"
+      : /casing/.test(l.id) ? "#141816" : /rail/.test(l.id) ? "#4a5053" : /motorway|trunk/.test(l.id) ? "#94762f" : /secondary|link/.test(l.id) ? "#6d5d35" : "#3b423e";
+  } else if (l.type === "symbol" && !/shield/.test(l.id)) {
+    paint["text-color"] = sumber === "place" ? "#dde1e4" : /water/.test(sumber) ? "#86aed0" : "#aeb3a6";
+    paint["text-halo-color"] = "rgba(10,14,12,.85)";
+  }
+}
+
+async function ambilGaya(kunci) {
+  const [dasar, tema] = kunci.split("-");
+  const r = await fetch(OFM + GAYA_OFM[dasar][tema], { signal: AbortSignal.timeout(BATAS_MUAT_OFM) });
   if (!r.ok) throw new Error(r.status);
   const gaya = await r.json();
-  if (nama === "dark")   // nama tempat aslinya terlalu redup
-    for (const l of gaya.layers)
-      if (l.type === "symbol" && l.id.startsWith("place_")) l.paint = { ...l.paint, "text-color": "#a9b7c4", "text-halo-color": "rgba(0,0,0,.85)" };
+  for (const l of gaya.layers) {
+    if (kunci === "berwarna-gelap") gelapkan(l);
+    else if (kunci === "berwarna-terang" && l.id === "water") l.paint = { ...l.paint, "fill-color": "#c9dfee" };   // biru aslinya mirip warna radar
+    else if (kunci === "polos-gelap" && l.type === "symbol" && l.id.startsWith("place_"))   // nama tempat aslinya terlalu redup
+      l.paint = { ...l.paint, "text-color": "#a9b7c4", "text-halo-color": "rgba(0,0,0,.85)" };
+  }
   return gaya;
 }
 
 /** Tunggu sampai peta tergambar. Tab yang tersembunyi tidak menggambar, jadi waktunya baru dihitung setelah dibuka. */
-function tungguPolos(gl) {
+function tungguOfm(gl) {
   return new Promise((selesai, gagal) => {
     let galat = null, jam;
     const mulai = () => { jam = setTimeout(() => document.hidden ? document.addEventListener("visibilitychange", mulai, { once: true })
-      : gagal(new Error("peta polos terlalu lama dimuat")), BATAS_MUAT_POLOS); };
+      : gagal(new Error("peta terlalu lama dimuat")), BATAS_MUAT_OFM); };
     gl.on("error", e => { galat = e.error; });
     gl.once("load", () => {
       clearTimeout(jam);
@@ -841,50 +867,51 @@ function tungguPolos(gl) {
   });
 }
 
-function buangPolos() {
-  const lama = polos?.lapis;
-  polos = null;
-  try { lama?.remove(); } catch (e) { console.warn("peta polos:", e); }   // belum sempat terpasang utuh
+function buangOfm() {
+  const lama = ofm?.lapis;
+  ofm = null;
+  try { lama?.remove(); } catch (e) { console.warn("OpenFreeMap:", e); }   // belum sempat terpasang utuh
 }
 
-/** Samakan peta polos dengan pilihan peta dasar dan tema. Jika gagal, kembali ke peta Jalan. */
-async function aturPolos() {
-  if (!peta.hasLayer(DASAR.polos)) { polosMemuat = null; buangPolos(); return; }
-  const nama = document.documentElement.dataset.tema === "gelap" ? "dark" : "positron";
-  if ((polosMemuat ?? polos)?.gaya === nama) return;
-  const ini = polosMemuat = { gaya: nama };
+/** Samakan peta OpenFreeMap dengan pilihan peta dasar dan tema. Jika gagal, kembali ke peta Jalan. */
+async function aturOfm() {
+  const dasar = Object.keys(GAYA_OFM).find(n => peta.hasLayer(DASAR[n]));
+  if (!dasar) { ofmMemuat = null; buangOfm(); return; }
+  const kunci = `${dasar}-${document.documentElement.dataset.tema}`;
+  if ((ofmMemuat ?? ofm)?.kunci === kunci) return;
+  const ini = ofmMemuat = { kunci };
   try {
     if (!document.createElement("canvas").getContext("webgl2")) throw new Error("browser tidak mendukung WebGL");
-    const [gaya] = await Promise.all([ambilGaya(nama), muatPustakaPolos()]);
-    if (polosMemuat !== ini) return;   // pilihan berubah saat memuat
-    if (polos) polos.lapis.getMaplibreMap().setStyle(gaya);
+    const [gaya] = await Promise.all([ambilGaya(kunci), muatPustakaOfm()]);
+    if (ofmMemuat !== ini) return;   // pilihan berubah saat memuat
+    if (ofm) ofm.lapis.getMaplibreMap().setStyle(gaya, { diff: false });
     else {
-      polos = { lapis: L.maplibreGL({ style: gaya, attributionControl: { customAttribution: '<a href="https://openfreemap.org">OpenFreeMap</a> '
+      ofm = { lapis: L.maplibreGL({ style: gaya, attributionControl: { customAttribution: '<a href="https://openfreemap.org">OpenFreeMap</a> '
         + '© <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data ' + OSM } }) };
-      polos.lapis.addTo(peta);
+      ofm.lapis.addTo(peta);
     }
-    polos.gaya = nama;
-    if (!polos.siap) {
-      await tungguPolos(polos.lapis.getMaplibreMap());
-      if (polosMemuat === ini) polos.siap = true;
+    ofm.kunci = kunci;
+    if (!ofm.siap) {
+      await tungguOfm(ofm.lapis.getMaplibreMap());
+      if (ofmMemuat === ini) ofm.siap = true;
     }
   } catch (e) {
-    if (polosMemuat !== ini) return;
-    console.warn("peta polos:", e);
-    if (polos?.siap) return;   // hanya ganti tema yang gagal: gaya lama tetap tampil
-    polosMemuat = null;
+    if (ofmMemuat !== ini) return;
+    console.warn("OpenFreeMap:", e);
+    if (ofm?.siap && ofm.kunci.startsWith(dasar)) return;   // hanya ganti tema yang gagal: gaya lama tetap tampil
+    ofmMemuat = null;
     sedangMundur = true;       // pilihan pengguna tetap tersimpan, dicoba lagi saat halaman dibuka lagi
-    DASAR.polos.remove();
+    DASAR[dasar].remove();
     DASAR.jalan.addTo(peta);
     sedangMundur = false;
-    labelDasar.textContent = "Peta Polos gagal dimuat, kembali ke peta Jalan";
+    labelDasar.textContent = `Peta ${GAYA_OFM[dasar].nama} gagal dimuat, kembali ke peta Jalan`;
     labelDasar.hidden = false;
     setTimeout(() => { labelDasar.hidden = true; }, 15000);
   } finally {
-    if (polosMemuat === ini) polosMemuat = null;
+    if (ofmMemuat === ini) ofmMemuat = null;
   }
 }
-perangkatGelap.addEventListener("change", aturPolos);   // setelah pasangTema()
+perangkatGelap.addEventListener("change", aturOfm);   // setelah pasangTema()
 
 let data = null, galatBaca = false, penanda = {}, tampilan = "";
 
@@ -1313,7 +1340,7 @@ $("tema").addEventListener("change", e => {
   tema = e.target.value;
   try { localStorage.setItem("pdmapbik-tema", tema); } catch {}
   pasangTema();  // hanya warna yang berganti; peta dan popup tidak digambar ulang
-  aturPolos();
+  aturOfm();
 });
 
 // Legenda: terbuka di komputer, terlipat di HP, kecuali pengguna sudah memilih.
@@ -1335,7 +1362,7 @@ perbaruiAwan();
 setInterval(perbaruiAwan, JEDA);
 perbaruiRadar();
 setInterval(perbaruiRadar, JEDA);
-aturPolos();
+aturOfm();
 perbaruiJma();
 setInterval(perbaruiJma, JEDA);
 </script>

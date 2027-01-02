@@ -48,7 +48,7 @@ Ejaan lain untuk nama distrik, misalnya "Poru" untuk Poiru, bisa ditambahkan di 
 - **Peringatan BMKG:** hanya satu kartu, yaitu yang terakhir berlaku. Peringatan yang belum mulai ditulis di baris "Berikutnya". Jika tidak ada yang berlaku, peringatan terakhir tampil sebagai "Sudah berakhir" selama 24 jam, hanya di panel. "Tidak lagi ada di daftar BMKG" berarti BMKG menghapusnya sebelum waktunya habis, jadi mungkin dicabut.
 - **Teks berjalan:** merangkum peringatan BMKG dan Stamet Biak. Arahkan mouse ke teks atau tekan tombol di kirinya untuk menjeda. Warna kuning berarti ada data yang gagal diambil atau tidak diperbarui.
 - **Tombol lapisan (kanan atas):** pilihan peta dasar, awan Himawari dari NASA atau JMA, radar, dan garis batas distrik. Waktu citra dan skala warnanya tertulis di kiri bawah peta, atau di kiri atas pada HP tegak. Awan bukan curah hujan, dan bagian radar yang kosong belum tentu tidak hujan.
-- **Memilih peta dasar:** untuk melihat awan dan radar, pakai "Polos" atau "Jalan", karena lautnya satu warna. "Polos" mengikuti tema terang atau gelap. Jika gagal dimuat, peta kembali ke "Jalan".
+- **Memilih peta dasar:** untuk melihat awan dan radar, pakai "Polos", "Berwarna", atau "Jalan", karena lautnya satu warna. "Polos" paling sederhana, sedangkan "Berwarna" menampilkan hutan dan jalan. Keduanya mengikuti tema terang atau gelap. Jika gagal dimuat, peta kembali ke "Jalan".
 - **Dua pilihan awan:** keduanya citra inframerah satelit Himawari, ada siang dan malam, dan tidak bisa menyala bersamaan. "Awan terbaru (Himawari, JMA)" lebih baru, biasanya terlambat 10–20 menit, tetapi rinciannya hanya sekitar 5 km. "Awan lebih rinci (Himawari, NASA)" rinciannya sekitar 2,4 km, tetapi biasanya terlambat 30 menit sampai 1 jam.
 
 ## Jika ada tanda masalah
@@ -173,7 +173,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 | Layanan mati | Halaman yang sudah terbuka menampilkan "Data tidak diperbarui" dalam sekitar 1 menit. Halaman baru tidak bisa dibuka |
 | Internet terputus | Panel, titik, dan batas distrik tetap tampil. Gambar peta, awan, dan radar kosong |
 | JMA mengganti alamat citranya | Label awan menulis "citra gagal dimuat". Bagian peta lain tetap berjalan, dan awan dari NASA tetap bisa dipakai. Sesuaikan `JMA` di `web/index.html` |
-| OpenFreeMap tidak bisa diakses, atau browser tidak mendukung WebGL | Peta kembali ke "Jalan" dengan pemberitahuan. Pilihan "Polos" tetap tersimpan dan dicoba lagi saat halaman dibuka lagi |
+| OpenFreeMap tidak bisa diakses, atau browser tidak mendukung WebGL | Peta kembali ke "Jalan" dengan pemberitahuan. Pilihan "Polos" atau "Berwarna" tetap tersimpan dan dicoba lagi saat halaman dibuka lagi |
 | `distrik.geojson` gagal dimuat | Wilayah Stamet Biak tidak diarsir; titik distrik tetap ditandai. Dicoba lagi tiap menit |
 
 ### Keamanan
@@ -194,7 +194,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 | `web/ikon.svg` | Ikon tab browser |
 | `web/distrik.geojson` | Batas 24 distrik |
 | `web/leaflet/` | Pustaka peta Leaflet 1.9.4 |
-| `web/maplibre/` | MapLibre GL JS 5.24.2 dan penghubungnya ke Leaflet 0.1.4, hanya dimuat jika peta "Polos" dipilih |
+| `web/maplibre/` | MapLibre GL JS 5.24.2 dan penghubungnya ke Leaflet 0.1.4, hanya dimuat jika peta "Polos" atau "Berwarna" dipilih |
 | `web/data.json` | Data terakhir, dibuat otomatis |
 | `.env.contoh` | Contoh isian FTP |
 | `tes.py` | Uji pembacaan data, tanpa internet: `python3 tes.py` |
@@ -204,7 +204,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 - Peringatan: BMKG, format CAP, hanya provinsi Papua (kode `CPU`), lalu disaring untuk Biak–Supiori.
 - Titik distrik: [GeoNames](https://www.geonames.org/), lisensi CC BY 4.0. Titik mewakili distrik, bukan batas wilayahnya.
 - Batas distrik: Badan Pusat Statistik (BPS), dibagikan OCHA lewat [HDX](https://data.humdata.org/dataset/cod-ab-idn), lisensi CC BY-IGO. Berlaku sejak April 2020, jadi pemekaran setelahnya belum tercakup. Diubah: diambil 24 distrik dan garisnya disederhanakan.
-- Peta dasar: © kontributor OpenStreetMap, [OpenFreeMap](https://openfreemap.org/) © OpenMapTiles (gratis tanpa kunci, tanpa jaminan layanan), dan EOxCloudless 2020 (hanya untuk pemakaian nonkomersial).
+- Peta dasar: © kontributor OpenStreetMap, [OpenFreeMap](https://openfreemap.org/) © OpenMapTiles (gratis tanpa kunci, tanpa jaminan layanan; sebagian warnanya diubah), dan EOxCloudless 2020 (hanya untuk pemakaian nonkomersial).
 - Awan lebih rinci: NASA GIBS, citra inframerah kanal 13 satelit Himawari. Radar: RainViewer, bukan radar resmi BMKG.
 - Awan terbaru: diolah dari citra inframerah kanal 13 satelit Himawari, [Japan Meteorological Agency](https://www.jma.go.jp/bosai/map.html#contents=himawari), menurut [syarat pemakaian situs JMA](https://www.jma.go.jp/jma/en/copyright.html). Diubah: dipotong ke sekitar Biak–Supiori, dihaluskan, dan diwarnai ulang. Alamat citranya bukan API resmi, jadi bisa berubah sewaktu-waktu.
 - Pustaka peta: [Leaflet](https://leafletjs.com/), lisensi di `web/leaflet/LICENSE`, dan [MapLibre](https://maplibre.org/), lisensi di `web/maplibre/`.
