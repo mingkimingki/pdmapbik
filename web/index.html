@@ -61,8 +61,9 @@ pasangTema();
                                                     max-width: calc(100vw - 110px); }
   .leaflet-container .leaflet-control-layers { background: var(--latar); color: var(--teks); border-color: var(--garis); }
   .leaflet-control-layers label { padding: 3px 0; cursor: pointer; }
+  .ket-lapisan { display: block; padding-left: 21px; color: var(--teks2); font-size: 12px; line-height: 1.3; }
   [data-tema=gelap] .leaflet-control-layers-toggle { filter: invert(1); }
-  .leaflet-awan-pane, .leaflet-radar-pane { pointer-events: none; }
+  .leaflet-awan-pane, .leaflet-jma-pane, .leaflet-radar-pane { pointer-events: none; }
   .batas-awan { stroke: var(--teks2); }
   [data-dasar=satelit] .batas-awan { stroke: #e6ecf1; }
   .label-awan { background: var(--latar); color: var(--teks); font-size: 14px; line-height: 1.35; padding: 4px 10px; border-radius: 4px;
@@ -73,6 +74,10 @@ pasangTema();
   .skala { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 12px; }   /* skala di label citra */
   .skala .skala-awan { flex: 1; min-width: 50px; height: 8px; }
   .skala-radar { background: linear-gradient(90deg, #cec087, #88ddee, #00a3e0, #005588, #ffee00, #ff4400, #c10000); }
+  .skala-jma { background: var(--skala-jma); }   /* diisi dari WARNA_JMA */
+  body:has(#peta[data-dasar=satelit]) .skala-jma { background: var(--skala-jma), #22303c; }   /* supaya putihnya terlihat di label terang */
+  /* Awan putih tidak terlihat di peta terang, jadi warnanya dibalik. */
+  :root:not([data-tema=gelap]) :is(body:has(#peta[data-dasar=jalan]), body:has(#peta[data-dasar=topografi])) :is(.leaflet-jma-pane, .skala-jma) { filter: invert(.72) hue-rotate(180deg); }
   .leaflet-control-scale-line { background: var(--latar); color: var(--teks); border-color: var(--teks2); text-shadow: none; }
   .leaflet-container a.leaflet-popup-close-button { color: var(--teks2); }
   [data-tema=gelap] .biasa { fill: #b8c4cf; stroke: #17202a; }
@@ -174,13 +179,15 @@ pasangTema();
   @media (min-width: 801px) {
     .leaflet-container .leaflet-control-attribution { max-width: calc(100vw - 500px); }
   }
-  /* Jendela sempit: tulisan sumber yang panjang turun baris di samping label citra (sekitar 310px), bukan di bawahnya. */
+  /* Jendela sempit: tulisan sumber yang panjang turun baris di samping label citra (sampai sekitar 360px), bukan di bawahnya. */
   @media (min-width: 801px) and (max-width: 1340px) {
-    .leaflet-container .leaflet-control-attribution { max-width: max(130px, calc(100vw - 700px)); }
+    .leaflet-container .leaflet-control-attribution { max-width: max(130px, calc(100vw - 750px)); }
+    .leaflet-left .label-awan { box-sizing: border-box; max-width: 350px; }   /* yang lebih panjang turun baris */
   }
-  /* HP mendatar: tulisan sumber berhenti sebelum label citra, yang lebarnya sekitar 265px. */
+  /* HP mendatar: tulisan sumber berhenti sebelum label citra, yang lebarnya sampai sekitar 315px. */
   @media (min-width: 801px) and (max-height: 500px) {
-    .leaflet-container .leaflet-control-attribution { max-width: max(130px, calc(100vw - 655px)); line-height: 1.25; }
+    .leaflet-container .leaflet-control-attribution { max-width: max(130px, calc(100vw - 705px)); line-height: 1.25; }
+    .leaflet-left .label-awan { max-width: 300px; }
   }
 </style>
 </head>
@@ -292,15 +299,19 @@ pasangDasar(dasar);
 DASAR[dasar].addTo(peta);
 const lapisanAwan = L.layerGroup();   // hanya saklar; gambarnya dipasang oleh perbaruiAwan()
 try { if (localStorage.getItem("pdmapbik-awan") === "ya") lapisanAwan.addTo(peta); } catch {}
+const lapisanJma = L.layerGroup();    // saklar; gambarnya dipasang oleh perbaruiJma(). Tidak menyala bersama awan NASA
+try { if (localStorage.getItem("pdmapbik-jma") === "ya" && !peta.hasLayer(lapisanAwan)) lapisanJma.addTo(peta); } catch {}
 const lapisanRadar = L.layerGroup();  // saklar; gambarnya dipasang oleh perbaruiRadar()
 try { if (localStorage.getItem("pdmapbik-radar") === "ya") lapisanRadar.addTo(peta); } catch {}
 const lapisanBatas = L.layerGroup();  // diisi oleh muatBatas()
 let batasNyala = true;
 try { batasNyala = localStorage.getItem("pdmapbik-batas") !== "tidak"; } catch {}
 if (batasNyala) lapisanBatas.addTo(peta);
+const namaLapisan = (nama, keterangan) => `${nama}<span class="ket-lapisan">${keterangan}</span>`;
 const pilihDasar = L.control.layers(
   { "Jalan": DASAR.jalan, "Topografi": DASAR.topografi, "Satelit (2020)": DASAR.satelit },
-  { "Awan (Himawari)": lapisanAwan, "Radar hujan (RainViewer)": lapisanRadar, "Batas distrik": lapisanBatas }, { position: "topright" }).addTo(peta);
+  { [namaLapisan("Awan terbaru (Himawari, JMA)", "Terlambat 10–20 menit, rincian ±5 km")]: lapisanJma,
+    [namaLapisan("Awan lebih rinci (Himawari, NASA)", "Terlambat 30–60 menit, rincian ±2,4 km")]: lapisanAwan, "Radar hujan (RainViewer)": lapisanRadar, "Batas distrik": lapisanBatas }, { position: "topright" }).addTo(peta);
 const tombolDasar = pilihDasar.getContainer().querySelector(".leaflet-control-layers-toggle");
 tombolDasar.title = "Pilih peta dasar";
 tombolDasar.setAttribute("aria-label", tombolDasar.title);
@@ -393,10 +404,10 @@ const PIKSEL_AWAN = (() => {
 })();
 const BATAS_AWAN = L.latLngBounds([PIKSEL_AWAN.min, PIKSEL_AWAN.max].map(t => L.CRS.EPSG3857.pointToLatLng(t, ZOOM_AWAN)));
 const awanTerlihat = () => peta.getBounds().intersects(BATAS_AWAN);
-// Garis tepi, supaya potongannya tidak dikira batas awan atau hujan. Tampil jika awan atau radar dinyalakan.
+// Garis tepi, supaya potongannya tidak dikira batas awan atau hujan. Tampil jika salah satu citra dinyalakan.
 const garisBatas = L.rectangle(BATAS_AWAN, { fill: false, weight: 1, opacity: .8, dashArray: "6 5", interactive: false, className: "batas-awan" });
 function aturGarisBatas() {
-  if (peta.hasLayer(lapisanAwan) || peta.hasLayer(lapisanRadar)) garisBatas.addTo(peta);
+  if ([lapisanAwan, lapisanJma, lapisanRadar].some(l => peta.hasLayer(l))) garisBatas.addTo(peta);
   else garisBatas.remove();
 }
 aturGarisBatas();
@@ -521,7 +532,7 @@ function isiLabel(label, nama, waktuCitra, umur, catatan, skala) {
 
 /** Radar dan awan jarang dari jam yang sama, jadi selisihnya ditulis jika keduanya tampil. */
 function gambarLabelSelisih() {
-  const beda = awan && radar ? Math.abs(new Date(awan.waktu) - radar.waktu) : 0;
+  const citra = awan || jma, beda = citra && radar ? Math.abs(new Date(citra.waktu) - radar.waktu) : 0;
   labelSelisih.hidden = beda < 60000;
   labelSelisih.textContent = `Selisih waktu radar dan awan: ${lamanya(beda)}`;
 }
@@ -534,7 +545,7 @@ function gambarLabelAwan() {
   const memuat = awanMemuat && (!awan || awan.gagal);   // belum ada citra yang utuh
   const gagal = !memuat && (awanGalat || awan?.gagal);
   labelAwan.className = "label-awan leaflet-control" + (gagal || umur > AWAN_TERLAMBAT ? " ragu" : "");
-  isiLabel(labelAwan, "Awan", awan?.waktu, umur, [
+  isiLabel(labelAwan, "Awan NASA", awan?.waktu, umur, [
     umur > AWAN_TERLAMBAT && "citra terlambat",
     !awan && !awanTerlihat() ? "hanya ada di sekitar Biak–Supiori" : memuat ? "memuat citra…" : gagal && (awan ? "gagal diperbarui" : "citra gagal dimuat"),
   ], ["skala-awan", "puncak rendah", "puncak tinggi"]);
@@ -552,9 +563,16 @@ function ubahAwan() {
 peta.on("overlayadd overlayremove", e => {
   aturGarisBatas();
   if (e.layer === lapisanAwan) ubahAwan();
+  else if (e.layer === lapisanJma) ubahJma();
   else if (e.layer === lapisanRadar) ubahRadar();
   else if (e.layer === lapisanBatas)
     try { localStorage.setItem("pdmapbik-batas", peta.hasLayer(lapisanBatas) ? "ya" : "tidak"); } catch {}
+});
+/** Awan dari NASA dan JMA berasal dari satelit yang sama, jadi tidak ditumpuk: yang lama dimatikan.
+    Ditunda sebentar: Leaflet tidak memperbarui centangnya jika lapisan dilepas saat kliknya masih diproses. */
+peta.on("overlayadd", e => {
+  const lawan = e.layer === lapisanAwan ? lapisanJma : e.layer === lapisanJma ? lapisanAwan : null;
+  if (lawan) setTimeout(() => { if (peta.hasLayer(e.layer)) lawan.remove(); });
 });
 peta.on("moveend", perbaruiAwan);   // kembali ke wilayah citra setelah digeser menjauh
 
@@ -572,6 +590,9 @@ peta.createPane("radar").style.zIndex = 310;   // di atas awan, di bawah peringa
 const labelRadar = el("div", { className: "label-awan", hidden: true });
 const LabelRadar = L.Control.extend({ options: { position: "bottomleft" }, onAdd: () => labelRadar });
 kendaliLabel.push(new LabelRadar());
+const labelJma = el("div", { className: "label-awan", hidden: true });
+const LabelJma = L.Control.extend({ options: { position: "bottomleft" }, onAdd: () => labelJma });
+kendaliLabel.push(new LabelJma());
 const labelSelisih = el("div", { className: "label-awan", hidden: true });
 const LabelSelisih = L.Control.extend({ options: { position: "bottomleft" }, onAdd: () => labelSelisih });
 kendaliLabel.push(new LabelSelisih());
@@ -585,24 +606,36 @@ letakLabel();
 
 function muatGambar(alamat) {
   return new Promise((selesai, gagal) => {
-    const g = new Image(), batas = setTimeout(() => { g.src = ""; gagal(new Error("gambar radar terlalu lama")); }, BATAS_MUAT_AWAN);
+    const g = new Image(), batas = setTimeout(() => { g.src = ""; gagal(new Error("gambar terlalu lama dimuat")); }, BATAS_MUAT_AWAN);
     g.crossOrigin = "anonymous";
     g.onload = () => { clearTimeout(batas); selesai(g); };
-    g.onerror = () => { clearTimeout(batas); gagal(new Error("gambar radar gagal dimuat")); };
+    g.onerror = () => { clearTimeout(batas); gagal(new Error("gambar gagal dimuat")); };
     g.src = alamat;
   });
 }
 
-/** Gabungkan petak radar menjadi satu gambar seluas batas wilayah. Gagal satu petak berarti gagal semua. */
-async function susunRadar(alamat) {
-  const skala = 2 ** (ZOOM_RADAR - ZOOM_AWAN), awal = PIKSEL_AWAN.min.multiplyBy(skala), ukuran = PIKSEL_AWAN.getSize().multiplyBy(skala);
-  const kanvas = el("canvas", { width: ukuran.x, height: ukuran.y }), k = kanvas.getContext("2d"), tugas = [];
-  for (let x = Math.floor(awal.x / 256); x * 256 < awal.x + ukuran.x; x++)
-    for (let y = Math.floor(awal.y / 256); y * 256 < awal.y + ukuran.y; y++)
-      tugas.push(muatGambar(`${alamat}/256/${ZOOM_RADAR}/${x}/${y}/2/1_0.png`)
-        .then(g => k.drawImage(g, x * 256 - awal.x, y * 256 - awal.y)));
+/** Gabungkan petak citra menjadi satu gambar seluas batas wilayah, dengan ukuran piksel zoom 7.
+    Petak digabung dulu pada ukuran aslinya, baru dibesarkan dan dihaluskan, supaya sambungannya tidak terlihat.
+    Gagal satu petak berarti gagal semua. */
+async function susunPetak(zoom, alamatPetak) {
+  const skala = 2 ** (ZOOM_RADAR - ZOOM_AWAN), { min, max } = PIKSEL_AWAN;
+  const sisi = 256 * 2 ** (ZOOM_RADAR - zoom);   // lebar satu petak setelah dibesarkan
+  const x0 = Math.floor(min.x * skala / sisi), x1 = Math.ceil(max.x * skala / sisi);
+  const y0 = Math.floor(min.y * skala / sisi), y1 = Math.ceil(max.y * skala / sisi);
+  const asli = el("canvas", { width: (x1 - x0) * 256, height: (y1 - y0) * 256 }), tugas = [];
+  for (let x = x0; x < x1; x++)
+    for (let y = y0; y < y1; y++)
+      tugas.push(muatGambar(alamatPetak(x, y)).then(g => asli.getContext("2d").drawImage(g, (x - x0) * 256, (y - y0) * 256)));
   await Promise.all(tugas);
-  const px = k.getImageData(0, 0, ukuran.x, ukuran.y).data;
+  const kanvas = el("canvas", { width: (max.x - min.x) * skala, height: (max.y - min.y) * skala }), k = kanvas.getContext("2d");
+  k.imageSmoothingQuality = "high";
+  k.drawImage(asli, x0 * sisi - min.x * skala, y0 * sisi - min.y * skala, (x1 - x0) * sisi, (y1 - y0) * sisi);
+  return kanvas;
+}
+
+async function susunRadar(alamat) {
+  const kanvas = await susunPetak(ZOOM_RADAR, (x, y) => `${alamat}/256/${ZOOM_RADAR}/${x}/${y}/2/1_0.png`);
+  const px = kanvas.getContext("2d").getImageData(0, 0, kanvas.width, kanvas.height).data;
   let kosong = true;
   for (let i = 3; i < px.length && kosong; i += 4) kosong = px[i] === 0;
   return { gambar: kanvas.toDataURL(), kosong };
@@ -660,6 +693,103 @@ function ubahRadar() {
   try { localStorage.setItem("pdmapbik-radar", radarNyala() ? "ya" : "tidak"); } catch {}
   gambarLabelRadar();
   perbaruiRadar();
+}
+
+// --- Awan terbaru (JMA, satelit Himawari), disesuaikan dari id-monitor ----
+// Alamat ini dipakai situs JMA sendiri, bukan API resmi, jadi bisa berubah sewaktu-waktu.
+const JMA = "https://www.jma.go.jp/bosai/himawari/data/satimg/";
+const ZOOM_JMA = 5;                         // perbesaran terdalam untuk Biak, sekitar 4,9 km per piksel
+const JEDA_JMA = 5 * 60 * 1000;             // citranya sendiri tiap 10 menit
+const JEDA_JMA_GAGAL = 2 * 60 * 1000;
+const JMA_TERLAMBAT = 60 * 60 * 1000;
+let jma = null;           // {waktu, lapis}: citra yang tampil
+let jmaDiperiksa = 0, jmaGalat = false, jmaMemuat = null;
+const jmaNyala = () => peta.hasLayer(lapisanJma);
+peta.createPane("jma").style.zIndex = 300;   // sejajar awan NASA, tanpa penghalusan haluskanAwan()
+
+// Citra inframerah JMA hitam putih: makin terang, makin dingin. [terang, merah, hijau, biru, kepekatan]
+const WARNA_JMA = [[95, 112, 128, 144, 0], [150, 150, 165, 180, .65], [200, 240, 244, 248, .9], [225, 255, 255, 255, .95], [255, 176, 84, 196, .95]];
+const TABEL_JMA = Array.from({ length: 256 }, (_, v) => {
+  const i = WARNA_JMA.findIndex(w => v <= w[0]), b = WARNA_JMA[i], a = WARNA_JMA[Math.max(0, i - 1)];
+  const bagian = a === b ? 0 : (v - a[0]) / (b[0] - a[0]);
+  return a.slice(1).map((n, k) => (n + (b[k + 1] - n) * bagian) * (k === 3 ? 255 : 1));
+});
+document.documentElement.style.setProperty("--skala-jma", `linear-gradient(90deg, ${WARNA_JMA.map(([v, r, g, b, p]) =>
+  `rgb(${r} ${g} ${b} / ${p}) ${Math.round((v - 95) / 1.6)}%`).join(", ")})`);
+
+/** Diwarnai setelah dibesarkan, supaya peralihan warnanya ikut halus. */
+async function susunJma(alamat) {
+  const kanvas = await susunPetak(ZOOM_JMA, (x, y) => `${alamat}/B13/TBB/${ZOOM_JMA}/${x}/${y}.jpg`);
+  const k = kanvas.getContext("2d"), isi = k.getImageData(0, 0, kanvas.width, kanvas.height), px = isi.data;
+  for (let i = 0; i < px.length; i += 4) px.set(TABEL_JMA[px[i]], i);
+  k.putImageData(isi, 0, 0);
+  return kanvas.toDataURL();
+}
+
+/** Citra 24 jam terakhir, yang terbaru lebih dulu. Waktunya ditulis 20270102075000, dalam UTC. */
+async function daftarJma() {
+  const r = await fetch(JMA + "targetTimes_fd.json", { signal: AbortSignal.timeout(BATAS_MUAT_AWAN) });
+  if (!r.ok) throw new Error(r.status);
+  const daftar = (await r.json()).map(({ basetime, validtime }) => ({ alamat: `${JMA}${basetime}/fd/${validtime}`,
+    waktu: Date.parse(validtime.replace(/^(....)(..)(..)(..)(..)(..)$/, "$1-$2-$3T$4:$5:$6Z")) }))
+    .filter(c => c.waktu > Date.now() - 864e5).sort((a, b) => b.waktu - a.waktu);
+  if (!daftar.length) throw new Error("tidak ada citra 24 jam terakhir");
+  return daftar;
+}
+
+async function perbaruiJma() {
+  if (!jmaNyala()) return;
+  if (jmaMemuat || Date.now() - jmaDiperiksa < (jmaGalat ? JEDA_JMA_GAGAL : JEDA_JMA)) return gambarLabelJma();
+  const ini = jmaMemuat = {};
+  jmaDiperiksa = Date.now();
+  gambarLabelJma();
+  try {
+    let galat = null;
+    for (const c of (await daftarJma()).slice(0, 2)) {   // jika yang terbaru belum lengkap, pakai yang sebelumnya
+      if (jma?.waktu >= c.waktu) break;
+      try {
+        const gambar = await susunJma(c.alamat);
+        if (jmaMemuat !== ini) return;   // dimatikan saat memuat
+        const lama = jma?.lapis;
+        jma = { waktu: c.waktu, lapis: L.imageOverlay(gambar, BATAS_AWAN, { pane: "jma",
+          attribution: 'Awan: Himawari, diolah dari <a href="https://www.jma.go.jp/bosai/map.html#contents=himawari" title="Japan Meteorological Agency">JMA</a>' }).addTo(peta) };
+        lama?.remove();
+        galat = null;
+        break;
+      } catch (e) { galat = e; }
+    }
+    if (galat && !jma) throw galat;
+    if (jmaMemuat === ini) jmaGalat = !!galat;
+  } catch (e) {
+    if (jmaMemuat !== ini) return;
+    jmaGalat = true;
+    console.warn("awan JMA:", e);
+  } finally {
+    if (jmaMemuat === ini) { jmaMemuat = null; gambarLabelJma(); }
+  }
+}
+
+function gambarLabelJma() {
+  gambarLabelSelisih();
+  const nyala = jmaNyala(), umur = jma ? Date.now() - jma.waktu : 0;
+  labelJma.hidden = $("legenda-jma").hidden = !nyala;
+  if (!nyala) return;
+  const memuat = jmaMemuat && !jma, gagal = !memuat && jmaGalat;
+  labelJma.className = "label-awan leaflet-control" + (gagal || umur > JMA_TERLAMBAT ? " ragu" : "");
+  isiLabel(labelJma, "Awan JMA", jma?.waktu, umur, [
+    umur > JMA_TERLAMBAT && "citra terlambat",
+    memuat ? "memuat citra…" : gagal && (jma ? "gagal diperbarui" : "citra gagal dimuat"),
+  ], ["skala-awan skala-jma", "puncak rendah", "puncak tinggi"]);
+}
+
+function ubahJma() {
+  jmaMemuat = null;   // menghentikan pemuatan yang sedang berjalan
+  if (!jmaNyala()) { jma?.lapis.remove(); jma = null; }
+  jmaDiperiksa = 0;
+  jmaGalat = false;
+  try { localStorage.setItem("pdmapbik-jma", jmaNyala() ? "ya" : "tidak"); } catch {}
+  gambarLabelJma();
+  perbaruiJma();
 }
 
 let data = null, galatBaca = false, penanda = {}, tampilan = "";
@@ -1072,10 +1202,14 @@ function legenda() {
   $("legenda").innerHTML = kelompok("BMKG (Provinsi Papua)", bmkg.map(butir).join(""))
     + kelompok("Stamet Biak", stasiun.map(butir).join(""))
     + kelompok("Titik distrik", titik.map(butir).join(""))
-    + kelompok("Citra", '<li id="legenda-awan" hidden><span class="skala-awan"></span><span>Awan: makin ke arah merah, makin dingin dan tinggi '
+    + kelompok("Citra", '<li id="legenda-awan" hidden><span class="skala-awan"></span><span>Awan NASA: makin ke arah merah, makin dingin dan tinggi '
     + 'puncaknya. Ini bukan curah hujan, dan awan rendah bisa tidak terlihat. '
     + 'Gambar dihaluskan; rincian aslinya sekitar 2,4 km. Awan hanya ditampilkan di sekitar Biak–Supiori '
     + '(di dalam garis putus-putus).</span></li>'
+    + '<li id="legenda-jma" hidden><span class="skala-awan skala-jma"></span><span>Awan JMA: makin ke kanan di skala warna, makin '
+    + 'dingin dan tinggi puncaknya. Ini bukan curah hujan, dan awan rendah bisa tidak terlihat. Gambar dihaluskan; rincian aslinya '
+    + 'sekitar 5 km. Untuk rincian 2,4 km, pakai Awan lebih rinci (Himawari, NASA), yang citranya lebih lama. '
+    + 'Sumber: Japan Meteorological Agency (JMA), diolah.</span></li>'
     + '<li id="legenda-radar" hidden><span class="skala-awan skala-radar"></span><span>Radar: dari krem (sangat lemah) dan biru ke kuning lalu '
     + 'merah, makin kuat pantulannya. Bagian kosong belum tentu tidak hujan, karena data radar bisa terputus.</span></li>');
 }
@@ -1106,6 +1240,8 @@ perbaruiAwan();
 setInterval(perbaruiAwan, JEDA);
 perbaruiRadar();
 setInterval(perbaruiRadar, JEDA);
+perbaruiJma();
+setInterval(perbaruiJma, JEDA);
 </script>
 </body>
 </html>

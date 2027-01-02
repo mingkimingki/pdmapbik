@@ -47,7 +47,8 @@ Ejaan lain untuk nama distrik, misalnya "Poru" untuk Poiru, bisa ditambahkan di 
 - **Kedua sumber bertumpuk:** arsiran biru tampil di atas warna BMKG. Klik wilayahnya untuk membaca keduanya. Tepinya bisa sedikit berbeda karena BMKG dan BPS memakai garis batas masing-masing.
 - **Peringatan BMKG:** hanya satu kartu, yaitu yang terakhir berlaku. Peringatan yang belum mulai ditulis di baris "Berikutnya". Jika tidak ada yang berlaku, peringatan terakhir tampil sebagai "Sudah berakhir" selama 24 jam, hanya di panel. "Tidak lagi ada di daftar BMKG" berarti BMKG menghapusnya sebelum waktunya habis, jadi mungkin dicabut.
 - **Teks berjalan:** merangkum peringatan BMKG dan Stamet Biak. Arahkan mouse ke teks atau tekan tombol di kirinya untuk menjeda. Warna kuning berarti ada data yang gagal diambil atau tidak diperbarui.
-- **Tombol lapisan (kanan atas):** pilihan peta dasar, awan Himawari, radar, dan garis batas distrik. Waktu citra dan skala warnanya tertulis di kiri bawah peta, atau di kiri atas pada HP tegak. Awan bukan curah hujan, dan bagian radar yang kosong belum tentu tidak hujan.
+- **Tombol lapisan (kanan atas):** pilihan peta dasar, awan Himawari dari NASA atau JMA, radar, dan garis batas distrik. Waktu citra dan skala warnanya tertulis di kiri bawah peta, atau di kiri atas pada HP tegak. Awan bukan curah hujan, dan bagian radar yang kosong belum tentu tidak hujan.
+- **Dua pilihan awan:** keduanya citra inframerah satelit Himawari, ada siang dan malam, dan tidak bisa menyala bersamaan. "Awan terbaru (Himawari, JMA)" lebih baru, biasanya terlambat 10–20 menit, tetapi rinciannya hanya sekitar 5 km. "Awan lebih rinci (Himawari, NASA)" rinciannya sekitar 2,4 km, tetapi biasanya terlambat 30 menit sampai 1 jam.
 
 ## Jika ada tanda masalah
 
@@ -80,6 +81,7 @@ Bagian ini untuk yang merawat atau memperbaiki sistem. Tidak ada basis data dan 
 │ OpenTopoMap      │ HTTPS │  distrik.geojson         sekali          │
 │ EOxCloudless     ├──────>│  data.json               tiap 1 menit    │
 │ NASA GIBS        │       │                                          │
+│ JMA              │       │                                          │
 │ RainViewer       │       │  memilih, lalu menggambar peringatan     │
 └──────────────────┘       └──────────────────────────────────────────┘
 ```
@@ -145,7 +147,8 @@ Semua waktu disimpan dalam UTC dan baru diubah ke WIT di browser. Koordinat poli
 | BMKG dan Stamet Biak | 5 menit | `jalankan.py` | dicoba lagi pada jadwal berikutnya |
 | `data.json` | 1 menit | browser | dicoba lagi 1 menit kemudian |
 | Radar (jika dinyalakan) | 5 menit | browser | dicoba lagi sekitar 2 menit kemudian |
-| Awan (jika dinyalakan) | 10 menit | browser | dicoba lagi sekitar 2 menit kemudian |
+| Awan dari NASA (jika dinyalakan) | 10 menit | browser | dicoba lagi sekitar 2 menit kemudian |
+| Awan dari JMA (jika dinyalakan) | 5 menit | browser | dicoba lagi sekitar 2 menit kemudian |
 
 Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah tersedia di sumbernya, ditambah waktu mengunduh.
 
@@ -155,7 +158,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 - **Kartu BMKG:** dipilih peringatan yang terakhir mulai. Jika tidak ada yang sedang berlaku, dipilih yang akan berlaku paling dekat. Yang lain yang belum mulai ditulis di baris "Berikutnya".
 - **Kartu "Sudah berakhir":** hanya tampil jika tidak ada peringatan BMKG yang berlaku atau akan berlaku.
 - **Wilayah Stamet Biak:** nama distrik di `data.json` dicocokkan dengan bentuknya di `distrik.geojson`.
-- **Urutan lapisan, dari bawah:** peta dasar, awan, radar, batas distrik, poligon BMKG, wilayah Stamet Biak, titik distrik.
+- **Urutan lapisan, dari bawah:** peta dasar, awan (NASA atau JMA), radar, batas distrik, poligon BMKG, wilayah Stamet Biak, titik distrik.
 - **Gambar ulang** hanya dilakukan jika isi peringatan berubah, supaya popup yang sedang dibaca tidak tertutup.
 - **Pilihan pengguna** (tema, peta dasar, lapisan, dan legenda yang dilipat) disimpan di browser masing-masing, bukan di server.
 
@@ -168,6 +171,7 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 | Pengambilan data berhenti | Setelah 15 menit muncul "Data tidak diperbarui" |
 | Layanan mati | Halaman yang sudah terbuka menampilkan "Data tidak diperbarui" dalam sekitar 1 menit. Halaman baru tidak bisa dibuka |
 | Internet terputus | Panel, titik, dan batas distrik tetap tampil. Gambar peta, awan, dan radar kosong |
+| JMA mengganti alamat citranya | Label awan menulis "citra gagal dimuat". Bagian peta lain tetap berjalan, dan awan dari NASA tetap bisa dipakai. Sesuaikan `JMA` di `web/index.html` |
 | `distrik.geojson` gagal dimuat | Wilayah Stamet Biak tidak diarsir; titik distrik tetap ditandai. Dicoba lagi tiap menit |
 
 ### Keamanan
@@ -198,7 +202,8 @@ Dengan jadwal ini, peringatan baru tampil paling lama sekitar 6 menit setelah te
 - Titik distrik: [GeoNames](https://www.geonames.org/), lisensi CC BY 4.0. Titik mewakili distrik, bukan batas wilayahnya.
 - Batas distrik: Badan Pusat Statistik (BPS), dibagikan OCHA lewat [HDX](https://data.humdata.org/dataset/cod-ab-idn), lisensi CC BY-IGO. Berlaku sejak April 2020, jadi pemekaran setelahnya belum tercakup. Diubah: diambil 24 distrik dan garisnya disederhanakan.
 - Peta dasar: © kontributor OpenStreetMap, OpenTopoMap (CC BY-SA), dan EOxCloudless 2020 (hanya untuk pemakaian nonkomersial).
-- Awan: NASA GIBS, satelit Himawari. Radar: RainViewer, bukan radar resmi BMKG.
+- Awan lebih rinci: NASA GIBS, citra inframerah kanal 13 satelit Himawari. Radar: RainViewer, bukan radar resmi BMKG.
+- Awan terbaru: diolah dari citra inframerah kanal 13 satelit Himawari, [Japan Meteorological Agency](https://www.jma.go.jp/bosai/map.html#contents=himawari), menurut [syarat pemakaian situs JMA](https://www.jma.go.jp/jma/en/copyright.html). Diubah: dipotong ke sekitar Biak–Supiori, dihaluskan, dan diwarnai ulang. Alamat citranya bukan API resmi, jadi bisa berubah sewaktu-waktu.
 - Pustaka peta: [Leaflet](https://leafletjs.com/), lisensi di `web/leaflet/LICENSE`.
 - Ini alat bantu pemantauan. Untuk keputusan keselamatan, rujuk kanal resmi BMKG.
 
