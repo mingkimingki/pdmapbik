@@ -116,10 +116,12 @@ pasangTema();
   #dua-sumber p { margin: 6px 0 0; }
   #lipat-legenda { margin-top: 20px; }
   #lipat-legenda h2 { display: inline; color: var(--teks); }
-  #lipat-legenda ul { margin-top: 8px; }
-  .legenda { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .legenda { font-size: 13px; }
+  .legenda h3 { font-size: 13px; margin: 12px 0 4px; }
+  .legenda ul { list-style: none; margin: 0; padding: 0; }
   .legenda li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
   .legenda li[hidden] { display: none; }  /* awan dan radar: hanya saat lapisannya menyala */
+  .legenda section:not(:has(li:not([hidden]))) { display: none; }  /* judul tanpa isi ikut hilang */
   .legenda svg { flex: none; }
   /* Wilayah Stamet Biak: biru, warna yang tidak dipakai untuk keparahan BMKG. Tepi dengan warna
      lawannya menjaga garis terlihat di atas citra satelit, awan, dan radar. */
@@ -215,7 +217,7 @@ pasangTema();
 
   <details id="lipat-legenda">
     <summary><h2>Keterangan peta</h2></summary>
-    <ul class="legenda" id="legenda"></ul>
+    <div class="legenda" id="legenda"></div>
   </details>
 
   <p class="kecil" style="margin-top:20px">Sumber: <a href="https://www.bmkg.go.id/">BMKG</a>.
@@ -1010,29 +1012,35 @@ async function muat() {
   pasangBerjalan([["DATA BELUM TERSEDIA", "Pastikan jalankan.py berjalan"]], true);
 }
 
+/** Dikelompokkan menurut sumber, karena warna BMKG berarti keparahan sedangkan arsiran Stamet Biak tidak. */
 function legenda() {
   const svg = isi => `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">${isi}</svg>`;
-  const baris = [
-    ['<circle cx="11" cy="11" r="8" fill="#c62828"/>', "Distrik disebut dalam peringatan yang berlaku"],
-    ['<circle class="meluas" cx="11" cy="11" r="7" fill="#fff" stroke="#b26a00" stroke-width="3" stroke-dasharray="3 3"/>', "Distrik yang dapat terdampak jika cuaca meluas"],
-    ['<circle class="biasa" cx="11" cy="11" r="4" fill="#52606c"/>', "Distrik lain"],
-    ...Object.values(KEPARAHAN).map(([nama, w]) =>
-      [`<rect x="2" y="4" width="18" height="14" fill="${w}" fill-opacity=".35" stroke="${w}" stroke-width="1.5"/>`, `Area peringatan BMKG: ${nama.toLowerCase()}`]),
-  ];
+  const butir = ([g, t, atribut = ""]) => `<li${atribut}>${svg(g)}<span>${t}</span></li>`;
+  const kelompok = (judul, isi) => `<section><h3>${judul}</h3><ul>${isi}</ul></section>`;
+  const batasSaja = ' class="legenda-batas" hidden';   // tampil setelah batas distrik dimuat
+  const bmkg = Object.values(KEPARAHAN).map(([nama, w]) =>
+    [`<rect x="2" y="4" width="18" height="14" fill="${w}" fill-opacity=".35" stroke="${w}" stroke-width="1.5"/>`, `Area peringatan: ${nama.toLowerCase()}`]);
   const stasiun = [
     ['<rect x="2" y="4" width="18" height="14" fill="url(#arsir)" stroke="var(--stasiun)" stroke-width="1.5"/>',
-      "Stamet Biak: berpotensi terjadi. Arsiran berarti distriknya disebut dalam peringatan, bukan batas hujan"],
+      "Berpotensi terjadi di distrik ini. Arsiran berarti distriknya disebut dalam peringatan, bukan batas hujan", batasSaja],
     ['<rect x="2" y="4" width="18" height="14" fill="none" stroke="var(--stasiun)" stroke-width="2" stroke-dasharray="4 3"/>',
-      "Stamet Biak: dapat meluas ke distrik ini"],
+      "Dapat meluas ke distrik ini", batasSaja],
+    ['<circle class="meluas" cx="11" cy="11" r="7" fill="#fff" stroke="#b26a00" stroke-width="3" stroke-dasharray="3 3"/>',
+      "Dapat meluas ke distrik ini, dan tidak disebut BMKG"],
   ];
-  $("legenda").innerHTML = baris.map(([g, t]) => `<li>${svg(g)}<span>${t}</span></li>`).join("")
-    + stasiun.map(([g, t]) => `<li class="legenda-batas" hidden>${svg(g)}<span>${t}</span></li>`).join("")
-    + '<li id="legenda-awan" hidden><span class="skala-awan"></span><span>Awan: makin ke arah merah, makin dingin dan tinggi '
+  const titik = [
+    ['<circle cx="11" cy="11" r="8" fill="#c62828"/>', "Disebut dalam peringatan BMKG, Stamet Biak, atau keduanya"],
+    ['<circle class="biasa" cx="11" cy="11" r="4" fill="#52606c"/>', "Tidak disebut dalam peringatan yang berlaku"],
+  ];
+  $("legenda").innerHTML = kelompok("BMKG (Provinsi Papua)", bmkg.map(butir).join(""))
+    + kelompok("Stamet Biak", stasiun.map(butir).join(""))
+    + kelompok("Titik distrik", titik.map(butir).join(""))
+    + kelompok("Citra", '<li id="legenda-awan" hidden><span class="skala-awan"></span><span>Awan: makin ke arah merah, makin dingin dan tinggi '
     + 'puncaknya. Ini bukan curah hujan, dan awan rendah bisa tidak terlihat. '
     + 'Gambar dihaluskan; rincian aslinya sekitar 2,4 km. Awan hanya ditampilkan di sekitar Biak–Supiori '
     + '(di dalam garis putus-putus).</span></li>'
     + '<li id="legenda-radar" hidden><span class="skala-awan skala-radar"></span><span>Radar: dari krem (sangat lemah) dan biru ke kuning lalu '
-    + 'merah, makin kuat pantulannya. Bagian kosong belum tentu tidak hujan, karena data radar bisa terputus.</span></li>';
+    + 'merah, makin kuat pantulannya. Bagian kosong belum tentu tidak hujan, karena data radar bisa terputus.</span></li>');
 }
 
 $("tema").value = tema;
